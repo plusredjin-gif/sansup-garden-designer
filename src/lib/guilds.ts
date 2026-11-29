@@ -30,3 +30,13 @@ export function loadGuildData(): Promise<PlantGuildData> {
 }
 
 export const fmtNum = (v: number | null | undefined, unit: string) => (v == null ? "정보 없음" : `${v}${unit}`);
+
+export {
+  FOREST_OFFICIAL_LINKS,
+  FOREST_SUITABLE_TREE_SCOPE,
+  FOREST_LIST_HUB_URL,
+  isOnForestAfforestationSpeciesList,
+  classifyGuildSourceLine,
+  GUILD_SOURCE_KIND_KO,
+  type GuildSourceKind,
+} from "./forestSuitableTree";

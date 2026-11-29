@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Sun, CloudRain, Volume2, Mountain, Compass, X, Printer, Loader2 } from "lucide-react";
+import SoilCropPanel from "./SoilCropPanel";
 import type { AnalysisSettings, GardenFile, SectorType } from "../types/garden";
 import type { Climate } from "../lib/weather";
 import type { NoiseResult } from "../lib/noise";
@@ -93,15 +94,15 @@ export default function AnalysisPanel(p: Props) {
             </>
           )}
           <Src t={SRC.elev} />
-          <h4>토양</h4>
-          <p className="hint">흙토람(농촌진흥청)은 브라우저에서 바로 부를 수 있는 공개 API를 확인하지 못해 연결하지 않았어요. 사이트에서 조회한 뒤, 각 구역 속성의 「토양 메모」에 직접 적어 주세요.</p>
-          <a className="btn" href="https://soil.rda.go.kr" target="_blank" rel="noreferrer">흙토람 열기</a>
+          <SoilCropPanel file={p.file} />
         </section>
       )}
       {p.tab === "sector" && <SectorTab {...p} />}
     </aside>
   );
 }
+
+
 
 function SunTab(p: Props & { c: number[]; Toggle: (x: { k: "sun" | "shade"; label: string }) => React.JSX.Element }) {
   const a = p.file.analysis ?? {};

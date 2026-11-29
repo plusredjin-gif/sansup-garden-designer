@@ -1,4 +1,6 @@
-import { Printer, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Printer, Sparkles, X } from "lucide-react";
+import type OlMap from "ol/Map";
 import type { GardenFile } from "../types/garden";
 import type { Climate } from "../lib/weather";
 import type { NoiseResult } from "../lib/noise";
@@ -9,10 +11,18 @@ import { compass8, fmtM, fmtM2 } from "../lib/geo";
 import { KIND_LABEL, MICRO } from "../map/drawTools";
 import { SRC } from "./AnalysisPanel";
 import { SECTOR_LABEL } from "./PropertyPanel";
+import AerialPromptPanel from "./AerialPromptPanel";
 
-type Props = { file: GardenFile; climate: Climate | null; noise: NoiseResult | null; slope: Slope | null; onClose: () => void };
+type Props = { file: GardenFile; climate: Climate | null; noise: NoiseResult | null; slope: Slope | null; onClose: () => void; getMap: () => OlMap | null; hiddenKinds: string[]; focusPrint?: boolean };
 
-export default function SummaryModal({ file, climate, noise, slope, onClose }: Props) {
+export default function SummaryModal({ file, climate, noise, slope, onClose, getMap, hiddenKinds, focusPrint }: Props) {
+  const [aerialOpen, setAerialOpen] = useState(false);
+  const printBtnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focusPrint) return;
+    // 미리보기만 열고, 실제 window.print는 사용자 클릭 때만
+    printBtnRef.current?.focus();
+  }, [focusPrint]);
   const { pt: c, from } = analysisCenter(file);
   const fs = file.features, a = file.analysis ?? {};
   const kinds = [...new Set(fs.map((f) => f.kind))];
@@ -25,7 +35,25 @@ export default function SummaryModal({ file, climate, noise, slope, onClose }: P
       <div className="modal summary" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-head no-print">
           <h2>분석 요약</h2>
-          <div><button className="btn primary" onClick={() => window.print()}><Printer size={14} /> 인쇄</button> <button className="x" onClick={onClose}><X size={18} /></button></div>
+          <div className="summary-head-actions">
+            <button type="button" ref={printBtnRef} className="btn primary" onClick={() => window.print()} aria-label="인쇄" title="인쇄">
+              <Printer size={14} /> 인쇄
+            </button>
+            <button
+              type="button"
+              className="btn"
+              aria-expanded={aerialOpen}
+              aria-controls="aerial-prompt-dock"
+              onClick={() => setAerialOpen((v) => !v)}
+              title="조감도 이미지용 프롬프트 만들기·복사"
+            >
+              <Sparkles size={14} /> 조감도 프롬프트
+            </button>
+            <button type="button" className="x" onClick={onClose} aria-label="닫기"><X size={18} /></button>
+          </div>
+        </div>
+        <div id="aerial-prompt-dock" className="no-print">
+          <AerialPromptPanel file={file} open={aerialOpen} onClose={() => setAerialOpen(false)} getMap={getMap} hiddenKinds={hiddenKinds} />
         </div>
         <h1>{file.meta.name || "이름없는정원"} — 대지 분석 요약</h1>
         <p>{file.meta.author && `작성 ${file.meta.author} · `}{file.meta.addressText ?? ""} · 기준점 {from} ({c[1].toFixed(5)}, {c[0].toFixed(5)}) · {new Date().toLocaleDateString("ko-KR")}</p>

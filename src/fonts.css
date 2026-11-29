@@ -1,0 +1,50 @@
+/* 한컴 말랑말랑 — 공식 zip TTF 그대로 self-host (수정/WOFF2 변환 없음)
+ * 출처: https://font.hancom.com/pc/fonts/Hancom%20MalangMalang.zip
+ * 라이선스: https://font.hancom.com/pc/sub/sub3_1.php
+ * 파일: /fonts/hancom-malangmalang/LICENSE-Hancom.txt
+ */
+@font-face {
+  font-family: "HancomMalangMalang";
+  src: url("/fonts/hancom-malangmalang/HancomMalangMalang-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "HancomMalangMalang";
+  src: url("/fonts/hancom-malangmalang/HancomMalangMalang-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "HancomMalangMalang", Pretendard, "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* 사이트 전체: 랜딩·에디터·모달·메뉴·버튼·입력 */
+html, body, #root {
+  font-family: var(--font-sans);
+}
+
+/* native controls 상속 (select/option/button 등) */
+button, input, textarea, select, option, optgroup {
+  font-family: inherit;
+}
+
+/* 작은 수치·라벨 가독성: 말랑체 유지하되 줄간격·자간만 보정 (다른 서체로 되돌리지 않음) */
+.icon-label,
+.save-state,
+.badge-mock,
+.statusbar,
+.ol-attribution,
+.src,
+.tbl,
+.bars > div,
+.est,
+.tag.south,
+.demo,
+.scale-bar {
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}

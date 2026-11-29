@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "ol/ol.css";
+import "./fonts.css";
 import "./styles.css";
 import Root from "./Root";
 import "./landing.css";

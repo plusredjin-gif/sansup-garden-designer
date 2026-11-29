@@ -14,6 +14,8 @@ import ExportMenu from "./ui/ExportMenu";
 import { exportDrawing, type ExportFormat } from "./lib/exportDrawing";
 import ShapePicker from "./ui/ShapePicker";
 import PlantPicker, { plantingProps } from "./ui/PlantPicker";
+import FormPicker from "./ui/FormPicker";
+import { stampGardenForm, type GardenFormId } from "./lib/gardenForms";
 import { AREA_TOOLS, circlePolygon } from "./lib/shapes";
 import { moveFeature } from "./lib/featureEdits";
 import type { ShapeMode, AreaShape } from "./types/garden";
@@ -30,10 +32,13 @@ import { analysisCenter, autoSectors, buildOverlays, computeSlope, slopeSamplePo
 import { fetchClimate, fetchElevations, type Climate } from "./lib/weather";
 import { fetchNoise, type NoiseResult } from "./lib/noise";
 import { loadGuildData, UNVERIFIED_GUILDS, type PlantGuildData } from "./lib/guilds";
+import { enrichmentForPlant, loadOfficialOverlay, mergePlantLists, type OfficialOverlay } from "./lib/officialPlants";
+import { ForestGuildSources } from "./ui/ForestGuildSources";
 import { MICRO, ZONE_COLORS } from "./map/drawTools";
 import { TOOLS, SITE_TOOLS } from "./ui/DrawToolbar";
 import { useMemo } from "react";
 import TopMenu from "./ui/TopMenu";
+import HelpModal from "./ui/HelpModal";
 import DrawToolbar from "./ui/DrawToolbar";
 import BasicInfoModal from "./ui/BasicInfoModal";
 import SearchPopover from "./ui/SearchPopover";
@@ -77,10 +82,16 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
   const [zoneNo, setZoneNo] = useState<0 | 1 | 2 | 3 | 4 | 5>(1);
   const [microType, setMicroType] = useState<MicroType>("sunny");
   const [guildId, setGuildId] = useState("guild_sagwa");
+  const [formId, setFormId] = useState<GardenFormId>("herb-spiral");
+  const [plantPanelOpen, setPlantPanelOpen] = useState(false);
+  const [formPanelOpen, setFormPanelOpen] = useState(false);
   const [gd, setGd] = useState<PlantGuildData | null>(null);
+  const [overlay, setOverlay] = useState<OfficialOverlay | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("sun");
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryPrintIntent, setSummaryPrintIntent] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoImg, setPhotoImg] = useState<LoadedPhoto | null>(null);
@@ -94,7 +105,9 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
   const [noise, setNoise] = useState<Async<NoiseResult>>(idle);
   const [slope, setSlope] = useState<Async<Slope>>(idle);
   useEffect(() => { loadGuildData().then(setGd).catch((e) => setMsg(String(e.message))); }, []);
-  const plants = useMemo(() => Object.fromEntries((gd?.plants ?? []).map((p) => [p.id, p])), [gd]);
+  useEffect(() => { loadOfficialOverlay().then(setOverlay).catch(() => setOverlay(null)); }, []);
+  const plantList = useMemo(() => mergePlantLists(gd?.plants ?? [], overlay), [gd, overlay]);
+  const plants = useMemo(() => Object.fromEntries(plantList.map((p) => [p.id, p])), [plantList]);
 
   /** 도면 변경 — 되돌리기 기록 */
   const editFeatures = useCallback((fn: (fs: GardenFeature[]) => GardenFeature[]) => {
@@ -115,6 +128,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
 
   function onCreate(t: ToolId, g: Geometry, shape?: AreaShape) {
     if (t === "guild") return stampGuild(g);
+    if (t === "form") return stampForm(g);
     const kind = t as GardenFeature["kind"];
     const props: FeatureProps = { shape };
     if (kind === "zone") { props.zone = zoneNo; props.color = ZONE_COLORS[zoneNo]; }
@@ -146,6 +160,18 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
     editFeatures((fs) => [...fs, ...out]);
     setSelectedId(out[0].id); setTool("select");
     setMsg(`${guild.name} 스탬프 (조합·거리·개수는 추정)${UNVERIFIED_GUILDS[guild.id] ? " — 검증 전 길드" : ""}`);
+  }
+
+  function stampForm(g: Geometry) {
+    if (g.type !== "Point") return;
+    const c = g.coordinates as [number, number];
+    const out = stampGardenForm(formId, c);
+    editFeatures((fs) => [...fs, ...out]);
+    // 모바일: 속성 패널이 지도를 가리지 않게 선택 없이 두고, 안내만 남김
+    setSelectedId(null);
+    setTool("select");
+    setFormPanelOpen(false);
+    setMsg(`${out[0]?.props.name ?? "정원 형태"} 스탬프를 넣었어요 · 탭하면 속성을 볼 수 있어요`);
   }
 
   const center = analysisCenter(file).pt;
@@ -210,6 +236,14 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
 
   const drive = useDriveSync(file, setFile, loaded);
   const [driveOpen, setDriveOpen] = useState(false);
+  const selectTool = useCallback((t: ToolId) => {
+    setTool(t);
+    if (t !== "select") setSelectedId(null);
+    // 모바일: 도구 바꾸면 지도가 보이도록 다른 사이드 패널은 닫고, 나무/정원틀만 해당 패널 연다
+    setLayersOpen(false); setSettingsOpen(false); setAnalysisOpen(false); setPhotoOpen(false); setDriveOpen(false); setSearchOpen(false);
+    setPlantPanelOpen(t === "tree");
+    setFormPanelOpen(t === "form");
+  }, []);
   const [driveFiles, setDriveFiles] = useState<DriveFile[] | null>(null);
   const [driveErr, setDriveErr] = useState("");
   const refreshDrive = useCallback(() => { setDriveErr(""); setDriveFiles(null); drive.list().then(setDriveFiles).catch((e) => setDriveErr((e as Error).message)); }, [drive.list]);
@@ -372,7 +406,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest("input,textarea");
-      if (e.key === "Escape") { setSearchOpen(false); setAreaMode(false); setModal(null); setSummaryOpen(false); setExportOpen(false); setPhotoMode("none"); setPick(null); setTool("select"); return; }
+      if (e.key === "Escape") { setSearchOpen(false); setAreaMode(false); setModal(null); setSummaryOpen(false); setSummaryPrintIntent(false); setExportOpen(false); setPhotoMode("none"); setPick(null); setPlantPanelOpen(false); setFormPanelOpen(false); setHelpOpen(false); setTool("select"); return; }
       if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase();
         const map: Record<string, () => void> = {
@@ -390,27 +424,34 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
       if (e.key === "Delete" || e.key === "Backspace") { if (selectedId) del(selectedId); else setTool("delete"); return; }
       if (e.key === "a" || e.key === "A") { setAnalysisOpen((v) => !v); return; }
       const t = KEYMAP[e.key.toLowerCase()];
-      if (t) setTool(t);
+      if (t) selectTool(t);
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [save, open, newGarden, modal, undo, redo, del, selectedId]);
+  }, [save, open, newGarden, modal, undo, redo, del, selectedId, selectTool]);
 
   return (
     <div className="app">
       <TopMenu
         name={file.meta.name} author={file.meta.author} saveState={saveState + driveLabel} account={account} onHome={onHome}
-        areaMode={areaMode} searchOpen={searchOpen} layersOpen={layersOpen} settingsOpen={settingsOpen}
+        areaMode={areaMode} searchOpen={searchOpen} layersOpen={layersOpen} settingsOpen={settingsOpen} helpOpen={helpOpen}
         mock={!useVworld} canUndo={hist.current.canUndo} canRedo={hist.current.canRedo} analysisOpen={analysisOpen} exportOpen={exportOpen} photoOpen={photoOpen}
         exportMenu={exportOpen ? <ExportMenu busy={exportBusy} onExport={doExport} onClose={() => !exportBusy && setExportOpen(false)} filenameBase={sanitizeFilename(file.meta.name)} /> : null}
         on={{
-          export: () => setExportOpen((v) => !v), photo: () => setPhotoOpen((v) => !v), undo, redo, analysis: () => setAnalysisOpen((v) => !v), summary: () => setSummaryOpen(true),
+          export: () => setExportOpen((v) => !v), photo: () => setPhotoOpen((v) => !v), undo, redo, analysis: () => setAnalysisOpen((v) => !v),
+          summary: () => { setSummaryPrintIntent(false); setSummaryOpen(true); },
+          print: () => {
+            if (!loaded) { setMsg("정원을 불러오는 중이에요. 잠시 후 인쇄를 눌러 주세요."); return; }
+            setSummaryPrintIntent(true);
+            setSummaryOpen(true);
+          },
           newGarden, open, save,
           info: () => setModal({ kind: "edit" }),
           search: () => setSearchOpen((v) => !v),
           area: () => setAreaMode((v) => !v),
           layers: () => setLayersOpen((v) => !v),
           settings: () => setSettingsOpen((v) => !v),
+          help: () => setHelpOpen((v) => !v),
         }}
       />
       <input ref={fileInput} type="file" accept=".json,.garden.json,application/json" hidden onChange={onFile} />
@@ -418,9 +459,9 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
         <div className="reconnect" role="alert">구글 연결이 만료됐어요. 변경 내용은 이 브라우저에 저장 중이에요.
           <button className="btn" onClick={() => { void reconnect().then(() => setMsg("다시 연결했어요")).catch((e) => setMsg(`다시 연결 실패: ${(e as Error).message}`)); }}>다시 연결</button></div>
       )}
-      {!loaded && <div className="boot"><div><Mascot pose="cheer" size={110} /><span>정원을 불러오는 중…</span></div></div>}
+      {!loaded && <div className="boot"><div><Mascot pose="cheer" size={110} alt="등산복 입은 주전자가 힘내자고 응원하는 모습" /><span>정원을 불러오는 중…</span></div></div>}
       <div className="body">
-        <DrawToolbar tool={tool} onTool={(t) => { setTool(t); if (t !== "select") setSelectedId(null); }} canDelete={!!selectedId} onDelete={() => selectedId && del(selectedId)} deleteMode={tool === "delete"} />
+        <DrawToolbar tool={tool} onTool={selectTool} canDelete={!!selectedId} onDelete={() => selectedId && del(selectedId)} deleteMode={tool === "delete"} />
         <main className="map-wrap">
           <MapView
             ref={mapRef} useVworld={useVworld}
@@ -448,8 +489,13 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
           />
           {tool !== "select" && !areaMode && (
             <div className="tool-opts">
-              {AREA_TOOLS.includes(tool) && <ShapePicker mode={shapeMode} onChange={setShapeMode} />}
-              {tool === "tree" && <small>식물 선택 패널에서 고른 뒤 지도 클릭</small>}
+              {AREA_TOOLS.includes(tool) && <ShapePicker mode={shapeMode} onChange={(m) => { setShapeMode(m); setMsg(`${m} 모양`); }} />}
+              {tool === "tree" && (plantPanelOpen
+                ? <small>식물을 고르면 패널이 닫혀요 · 지도에서 자리 탭</small>
+                : <button type="button" className="btn" onClick={() => setPlantPanelOpen(true)}>식물 다시 열기</button>)}
+              {tool === "form" && (formPanelOpen
+                ? <small>정원 형태를 고른 뒤 지도 중심을 탭</small>
+                : <button type="button" className="btn" onClick={() => setFormPanelOpen(true)}>형태 다시 열기</button>)}
               {tool === "zone" && <>Zone 번호 {[0, 1, 2, 3, 4, 5].map((z) => <button key={z} className={`zchip ${zoneNo === z ? "on" : ""}`} style={{ background: ZONE_COLORS[z] }} onClick={() => setZoneNo(z as 0)}>{z}</button>)}</>}
               {tool === "micro" && <select value={microType} onChange={(e) => setMicroType(e.target.value as MicroType)}>{Object.entries(MICRO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>}
               {tool === "measure" && <><button className={`btn ${measureMode === "line" ? "on" : ""}`} onClick={() => setMeasureMode("line")}>거리</button><button className={`btn ${measureMode === "area" ? "on" : ""}`} onClick={() => setMeasureMode("area")}>면적</button></>}
@@ -458,7 +504,9 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
                 {g?.region === "남부" && <span className="tag south" title="자료상 남부(따뜻한 지역)용 길드. 중부 내륙은 월동 확인 필요">남부형</span>}
                 <span className="est" title="조합·거리·개수는 일반 관행에 따른 추정">추정</span>
                 {g && UNVERIFIED_GUILDS[g.id] && <span className="warn">⚠ {UNVERIFIED_GUILDS[g.id]}</span>}
-                <small>지도에서 중심 나무 자리를 클릭</small></>; })()}
+                <small>지도에서 중심 나무 자리를 클릭</small>
+                <ForestGuildSources centerPlant={g ? plants[g.center] : undefined} />
+              </>; })()}
               {(AREA_TOOLS.includes(tool) || tool === "path" || tool === "water-flow") && <small>{AREA_TOOLS.includes(tool) && shapeMode === "freehand" ? "누른 채 드래그 후 놓기" : AREA_TOOLS.includes(tool) && ["circle", "rectangle"].includes(shapeMode) ? "두 점 클릭" : "클릭으로 점 찍고 더블클릭으로 끝"} · Esc 취소</small>}
               {tool === "delete" && <small>지울 객체를 클릭하세요</small>}
             </div>
@@ -480,14 +528,19 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
             />
           )}
         </main>
-        {(layersOpen || settingsOpen || selected || analysisOpen || tool === "tree" || photoOpen || driveOpen) && (
-          <aside className="side">
+        {(layersOpen || settingsOpen || selected || analysisOpen || (tool === "tree" && plantPanelOpen) || (tool === "form" && formPanelOpen) || photoOpen || driveOpen) && (
+          <aside className={`side${(tool === "tree" && plantPanelOpen) || (tool === "form" && formPanelOpen) ? " side-sheet" : ""}`}>
             {driveOpen && (
               <section className="drive-panel" aria-label="드라이브에서 열기">
                 <div className="props-head"><h3>드라이브 · 정원설계 폴더</h3><button className="x" onClick={() => setDriveOpen(false)} title="닫기">✕</button></div>
                 {driveErr && <p className="err">{driveErr}</p>}
                 {!driveFiles && !driveErr && <p className="hint">목록 불러오는 중…</p>}
-                {driveFiles && !driveFiles.length && <p className="hint">아직 저장한 정원이 없어요.</p>}
+                {driveFiles && !driveFiles.length && (
+                  <p className="hint drive-empty">
+                    <Mascot pose="empty" size={72} alt="등산복 입은 주전자가 어디인지 둘러보는 모습" />
+                    아직 저장한 정원이 없어요.
+                  </p>
+                )}
                 <ul>{driveFiles?.map((d) => <li key={d.id}><button onClick={() => openFromDrive(d.id, d.name)}>{d.name}<small>{d.modifiedTime ? new Date(d.modifiedTime).toLocaleString("ko-KR") : ""}</small></button></li>)}</ul>
                 <button className="btn" onClick={refreshDrive}>새로 고침</button>
               </section>
@@ -502,8 +555,10 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
               onCrs={(crs: PhotoCrs) => worldFile && setPhoto((ph) => ({ ...placementFromWorldFile(ph, worldFile, crs), opacity: ph.opacity, visible: ph.visible, hideSatellite: ph.hideSatellite }))}
               onRemove={() => { setFile((f) => { const { photo: _p, ...rest } = f; return touch(rest); }); setPhotoImg(null); setPhotoMode("none"); setPick(null); }}
               onClose={() => { setPhotoOpen(false); setPhotoMode("none"); setPick(null); }} />}
-            {tool === "tree" && <PlantPicker plants={gd?.plants ?? []} selectedId={plantId} onPick={setPlantId} />}
+            {tool === "tree" && plantPanelOpen && <PlantPicker plants={plantList} overlay={overlay} selectedId={plantId} onPick={(id) => { setPlantId(id); setPlantPanelOpen(false); setMsg(id ? "식물을 골랐어요 · 지도에서 자리를 탭하세요" : "직접 입력 · 지도에서 자리를 탭하세요"); }} onClose={() => setPlantPanelOpen(false)} />}
+            {tool === "form" && formPanelOpen && <FormPicker formId={formId} onPick={(id) => { setFormId(id); setFormPanelOpen(false); setMsg("형태를 골랐어요 · 지도에서 중심을 탭하세요"); }} onClose={() => setFormPanelOpen(false)} />}
             {selected && <PropertyPanel feature={selected} plant={selected.props.plantId ? plants[selected.props.plantId] : undefined}
+              overlay={overlay} enrichment={selected.props.plantId && overlay ? enrichmentForPlant(overlay, selected.props.plantId) : undefined}
               onChange={(pr) => editFeatures((fs) => fs.map((x) => (x.id === selected.id ? { ...x, props: pr } : x)))}
               wholeGuild={wholeGuild} onWholeGuild={setWholeGuild}
               onRadius={(radiusM) => editFeatures((fs) => fs.map((x) => {
@@ -517,7 +572,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
               autoSectors={() => editFeatures((fs) => [...fs.filter((x) => !(x.kind === "sector" && x.props.auto)), ...autoSectors(file, climate.data, noise.data)])}
               addSector={(t: SectorType, from, to, range) => editFeatures((fs) => [...fs, { id: newId(), kind: "sector", geometry: { type: "Polygon", coordinates: [sectorPoly(center, from, to, range)] }, props: { sectorType: t, fromDeg: from, toDeg: to, rangeM: range } }])}
               zoneTemplate={(r) => editFeatures((fs) => [...fs, ...zoneTemplate(file, r)])}
-              onSummary={() => setSummaryOpen(true)} onClose={() => setAnalysisOpen(false)} />}
+              onSummary={() => { setSummaryPrintIntent(false); setSummaryOpen(true); }} onClose={() => setAnalysisOpen(false)} />}
             {layersOpen && <LayerPanel showSat={showSat} setShowSat={setShowSat} hidden={hidden} setHidden={setHidden}
               overlays={file.analysis?.overlays} setOverlay={(k, v) => setAnalysis({ overlays: { ...file.analysis?.overlays, [k]: v } })}
               features={file.features} selectedId={selectedId} onPick={(id) => { setTool("select"); setSelectedId(id); }} />}
@@ -535,7 +590,8 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
         )}
       </div>
       <StatusBar zoom={view.zoom} lon={view.lon} lat={view.lat} areaM2={file.meta.areaM2} mock={!useVworld} message={msg} />
-      {summaryOpen && <SummaryModal file={file} climate={climate.data} noise={noise.data} slope={slope.data} onClose={() => setSummaryOpen(false)} />}
+      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
+      {summaryOpen && <SummaryModal file={file} climate={climate.data} noise={noise.data} slope={slope.data} onClose={() => { setSummaryOpen(false); setSummaryPrintIntent(false); }} getMap={() => mapRef.current?.getMap() ?? null} hiddenKinds={hidden} focusPrint={summaryPrintIntent} />}
       {modal && (
         <BasicInfoModal
           title={modal.kind === "new" ? "새 정원 — 기본정보" : "기본정보"}

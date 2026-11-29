@@ -1,6 +1,6 @@
-import { FilePlus, FolderOpen, Save, FileDown, Info, Search, Scan, Undo2, Redo2, Layers, Settings, BarChart3, ClipboardList, ImageUp } from "lucide-react";
+import { FilePlus, FolderOpen, Save, FileDown, Info, Search, Scan, Undo2, Redo2, Layers, Settings, BarChart3, ClipboardList, Printer, ImageUp, CircleHelp } from "lucide-react";
 import IconButton from "./IconButton";
-import BrandLogo, { APP_TITLE } from "./BrandLogo";
+import { APP_TITLE_FULL, SansupWordmark } from "./BrandLogo";
 
 type Props = {
   name: string;
@@ -10,12 +10,14 @@ type Props = {
   searchOpen: boolean;
   layersOpen: boolean;
   settingsOpen: boolean;
+  helpOpen?: boolean;
   mock: boolean;
   canUndo: boolean; canRedo: boolean; analysisOpen: boolean; exportOpen?: boolean; photoOpen?: boolean; account?: React.ReactNode; onHome?: () => void; exportMenu?: React.ReactNode;
   on: {
     newGarden: () => void; open: () => void; save: () => void; info: () => void;
     search: () => void; area: () => void; layers: () => void; settings: () => void;
-    undo: () => void; redo: () => void; analysis: () => void; summary: () => void; export: () => void; photo: () => void;
+    undo: () => void; redo: () => void; analysis: () => void; summary: () => void; print: () => void; export: () => void; photo: () => void;
+    help: () => void;
   };
 };
 
@@ -24,8 +26,8 @@ const Sep = () => <div className="sep" />;
 export default function TopMenu(p: Props) {
   return (
     <header className="topbar">
-      <a className="brand" href="/" onClick={(e) => { if (p.onHome) { e.preventDefault(); p.onHome(); } }} title="첫 화면으로"><BrandLogo height={24} /> <span>{APP_TITLE}</span></a>
-      <nav className="menu">
+      <a className="brand" href="/" onClick={(e) => { if (p.onHome) { e.preventDefault(); p.onHome(); } }} title="첫 화면으로" aria-label={APP_TITLE_FULL}><SansupWordmark size="sm" className="top-brand-wm" /></a>
+      <nav className="menu" aria-label="상단 도구">
         <div className="group" aria-label="파일">
           <IconButton icon={FilePlus} label="새 정원" shortcut="Ctrl+N" onClick={p.on.newGarden} />
           <IconButton icon={FolderOpen} label="열기" shortcut="Ctrl+O" onClick={p.on.open} />
@@ -46,13 +48,18 @@ export default function TopMenu(p: Props) {
         <Sep />
         <div className="group" aria-label="분석">
           <IconButton icon={BarChart3} label="분석" shortcut="A" active={p.analysisOpen} onClick={p.on.analysis} />
-          <IconButton icon={ClipboardList} label="분석 요약" tip="분석 요약 — 인쇄용" onClick={p.on.summary} />
+          <IconButton icon={ClipboardList} label="분석 요약" tip="분석 요약 — 대지·도면·분석 한눈에" onClick={p.on.summary} />
+          <IconButton icon={Printer} label="인쇄" tip="인쇄 — 분석 요약 인쇄 미리보기" onClick={p.on.print} />
         </div>
         <Sep />
         <div className="group" aria-label="보기">
           <IconButton icon={ImageUp} label="배경 사진" active={p.photoOpen} tip="배경 사진 — 고해상도 항공·드론 사진 올리기·맞추기" onClick={p.on.photo} />
           <IconButton icon={Layers} label="레이어" shortcut="L" active={p.layersOpen} onClick={p.on.layers} />
           <IconButton icon={Settings} label="설정" shortcut="," active={p.settingsOpen} onClick={p.on.settings} />
+        </div>
+        <Sep />
+        <div className="group" aria-label="도움">
+          <IconButton icon={CircleHelp} label="도움말" tip="도움말 — 사용법·관련 서비스" active={p.helpOpen} onClick={p.on.help} />
         </div>
       </nav>
       <div className="title-area">

@@ -68,7 +68,9 @@ function legend(file: GardenFile, hidden: string[]): [string, string][] {
   return items;
 }
 
-export async function buildExportCanvas(map: OlMap, file: GardenFile, hidden: string[]): Promise<{ canvas: HTMLCanvasElement; withSatellite: boolean; note?: string }> {
+export type ExportCanvasOpts = { /** 도면 클립보드용 흰 배경 (위성 제외 시). 기본은 기존 어두운 합성. */ preferWhiteBoard?: boolean };
+
+export async function buildExportCanvas(map: OlMap, file: GardenFile, hidden: string[], opts: ExportCanvasOpts = {}): Promise<{ canvas: HTMLCanvasElement; withSatellite: boolean; note?: string }> {
   await renderOnce(map);
   let body: HTMLCanvasElement, withSatellite = true, note: string | undefined;
   const sat = map.getLayers().getArray().find((l) => l.get("id") === SAT_ID);
@@ -80,11 +82,26 @@ export async function buildExportCanvas(map: OlMap, file: GardenFile, hidden: st
     sat?.setVisible(false); await renderOnce(map);
     try { body = compose(map); } finally { sat?.setVisible(!!was); }
   }
+  // 클립보드용: 위성 없이 도면만일 때 흰 판으로 가독성 확보 (기존 PNG 내보내기 경로 기본값 유지)
+  if (opts.preferWhiteBoard && !withSatellite) {
+    const white = document.createElement("canvas");
+    white.width = body.width; white.height = body.height;
+    const wctx = white.getContext("2d")!;
+    wctx.fillStyle = "#ffffff"; wctx.fillRect(0, 0, white.width, white.height);
+    wctx.drawImage(body, 0, 0);
+    body = white;
+  }
   const footerH = 70, W = body.width, H = body.height + footerH;
   const out = document.createElement("canvas"); out.width = W; out.height = H;
   const ctx = out.getContext("2d")!;
   ctx.drawImage(body, 0, 0);
-  const font = "Pretendard, 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif";
+  const font = "HancomMalangMalang, Pretendard, 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif";
+  try {
+    await document.fonts.load("12px HancomMalangMalang");
+    await document.fonts.load("700 12px HancomMalangMalang");
+    await document.fonts.ready;
+  } catch { /* 미로드 시 fallback 스택 */ }
+
   // north arrow (screen-up == map north; northDeg only rotates analysis)
   ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(W - 46, 10, 36, 44);
   ctx.fillStyle = "#fff"; ctx.font = `700 14px ${font}`; ctx.textAlign = "center"; ctx.fillText("N", W - 28, 28);
@@ -119,6 +136,20 @@ function download(blob: Blob, filename: string) {
   a.href = URL.createObjectURL(blob); a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/** 다운로드 없이 도면 PNG Blob 생성. CORS taint 시 기존과 같이 위성 끈 안전 경로. */
+export async function buildDrawingPngBlob(
+  map: OlMap,
+  file: GardenFile,
+  hidden: string[],
+  opts: ExportCanvasOpts = { preferWhiteBoard: true },
+): Promise<{ blob: Blob; withSatellite: boolean; note?: string; width: number; height: number }> {
+  const { canvas, withSatellite, note } = await buildExportCanvas(map, file, hidden, opts);
+  const blob = await new Promise<Blob>((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("PNG 생성 실패"))), "image/png"),
+  );
+  return { blob, withSatellite, note, width: canvas.width, height: canvas.height };
 }
 
 export async function exportDrawing(map: OlMap, file: GardenFile, hidden: string[], fmt: ExportFormat): Promise<ExportResult> {

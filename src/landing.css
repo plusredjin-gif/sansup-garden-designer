@@ -1,8 +1,11 @@
 /* 첫 화면 — 앱과 같은 차분한 초록 */
-.lp { --g1: #1f3a2c; --g2: #2e5d43; --g3: #4f8a61; --g4: #e8f1ea; --ink: #1d2a22; min-height: 100vh; background: #f7faf6; color: var(--ink); font-family: Pretendard, "Noto Sans KR", system-ui, sans-serif; overflow-y: auto; height: 100vh; }
+.lp { --g1: #1f3a2c; --g2: #2e5d43; --g3: #4f8a61; --g4: #e8f1ea; --ink: #1d2a22; min-height: 100vh; background: #f7faf6; color: var(--ink); font-family: var(--font-sans, "HancomMalangMalang", Pretendard, "Noto Sans KR", system-ui, sans-serif); overflow-y: auto; height: 100vh; }
 .lp a { color: inherit; }
 .lp-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px clamp(14px, 4vw, 48px); background: rgba(247,250,246,.92); backdrop-filter: blur(6px); border-bottom: 1px solid #dfe9e1; }
 .lp-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 18px; color: var(--g1); }
+.lp-brand-title { white-space: nowrap; }
+.lp-login-lead { font-size: 14px; line-height: 1.55; color: #3d5244; margin: 0 0 12px; max-width: 36em; }
+.lp-foot-plustree { display: inline-flex; align-items: center; gap: 6px; }
 .lp-nav { display: flex; align-items: center; gap: 18px; font-size: 14px; }
 .lp-nav a { text-decoration: none; color: var(--g2); }
 .lp-btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 10px; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; border: 1px solid var(--g2); background: #fff; color: var(--g1); }
@@ -19,15 +22,23 @@
 .lp-setup { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #fff8e1; border: 1px solid #f1d27a; font-size: 14px; line-height: 1.6; }
 .lp-setup code, .lp-login code { background: #eef3ef; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
 .linklike { background: none; border: 0; padding: 0; color: var(--g2); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
-.lp-hero-shot img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 18px 50px rgba(31,58,44,.25); border: 1px solid #cfe0d3; display: block; }
+.lp-hero-shot { max-width: min(640px, 100%); margin-inline: auto; }
+.lp-hero-shot img { width: 100%; max-height: clamp(200px, 32vw, 320px); aspect-ratio: 16 / 9; object-fit: contain; object-position: center; background: #1a2220; border-radius: 14px; box-shadow: 0 18px 50px rgba(31,58,44,.25); border: 1px solid #cfe0d3; display: block; }
+.lp-shot-caption { margin: 8px 2px 0; font-size: 12px; line-height: 1.45; color: #5f7466; }
 .lp-hero-mascot { display: block; }
+.mascot { object-fit: contain; }
 .lp-features { padding: clamp(28px, 5vw, 64px) clamp(14px, 4vw, 48px); }
 .lp-features h2, .lp-login h2 { font-size: clamp(24px, 3vw, 32px); color: var(--g1); margin: 0 0 22px; }
 .lp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
 .lp-card { background: #fff; border: 1px solid #dfe9e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
-.lp-card-img { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--g4); }
-.lp-card-img img:first-child { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lp-card-mascot { position: absolute; right: 8px; bottom: 6px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.25)); }
+.lp-card-img { position: relative; aspect-ratio: 16 / 9; max-height: clamp(180px, 26vw, 260px); overflow: hidden; background: #1a2220; }
+.lp-card-img img:first-child { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
+.lp-card-img .lp-shot-caption { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 4px 8px; background: rgba(247,250,246,.92); font-size: 11px; color: #33463a; }
+.lp-card-mascot { position: absolute; right: 8px; top: 6px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.25)); }
+.lp-card-textpad { min-height: 88px; padding: 14px 16px 8px; background: var(--g4); display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.lp-card-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: #5f7466; }
+.lp-card-mascot-inline { align-self: flex-end; }
+.lp-card-textonly { background: #fbfdfb; }
 .lp-card h3 { margin: 14px 16px 6px; font-size: 18px; color: var(--g1); }
 .lp-card p { margin: 0 16px 18px; color: #42564a; line-height: 1.6; font-size: 14.5px; }
 .lp-login { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 clamp(14px, 4vw, 48px) 40px; padding: clamp(22px, 4vw, 44px); background: var(--g1); color: #eaf3ec; border-radius: 18px; }
@@ -46,6 +57,22 @@
   .lp-btn { width: 100%; justify-content: center; }
   .lp-btn.sm { width: auto; }
 }
+
+/* t297 사용 순서 · 기능 소개 */
+.lp-steps { padding: 0 clamp(14px, 4vw, 48px) clamp(8px, 2vw, 24px); }
+.lp-steps h2 { font-size: clamp(24px, 3vw, 32px); color: var(--g1); margin: 0 0 16px; }
+.lp-steps-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.lp-step { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #dfe9e1; border-radius: 12px; padding: 14px 14px 12px; min-width: 0; }
+.lp-step-n { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; background: var(--g2); color: #fff; font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+.lp-step h3 { margin: 0 0 4px; font-size: 15px; color: var(--g1); }
+.lp-step p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #42564a; }
+@media (max-width: 420px) {
+  .lp-steps-list { grid-template-columns: 1fr; }
+  .lp-card h3 { font-size: 16px; }
+  .lp-card p { font-size: 13.5px; }
+  .lp-hero { padding-bottom: 20px; }
+  .lp-cta { width: 100%; }
+}
 /* 편집기 계정·로딩 */
 .account { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
 .account img.avatar { width: 26px; height: 26px; border-radius: 50%; }
@@ -58,7 +85,7 @@
 .drive-panel li small { display: block; color: #6a7d70; }
 .brand-logo { display: inline-block; vertical-align: middle; }
 .modal-mascot { float: right; margin: -6px 0 0 8px; }
-.topbar { min-width: 0; overflow-x: auto; overflow-y: hidden; }
+/* t317: removed global .topbar overflow — was clipping mobile 2-row TopMenu over the map */
 a.brand { text-decoration: none; }
 .account .btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; }
 .account .btn .lbl { display: none; }
@@ -70,3 +97,47 @@ a.brand { text-decoration: none; }
   .save-state { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
   .account { gap: 4px; margin-left: 2px; }
 }
+
+
+/* t291 wordmark on landing */
+.lp-brand { min-width: 0; }
+.lp-brand .sansup-wm { color: var(--g1); }
+.lp-hero-title { margin: 0 0 8px; }
+.lp-hero-wm { color: var(--g1); }
+.lp-hero-wm .sansup-wm-line1 { font-size: clamp(22px, 6vw, 32px); }
+.lp-hero-wm .sansup-wm-ko { font-size: clamp(13px, 3.2vw, 17px); }
+.lp-hero-wm .sansup-wm-en { font-size: clamp(12px, 3vw, 15px); }
+@media (max-width: 420px) {
+  .lp-brand .sansup-wm-en { display: inline; } /* 랜딩 헤더는 영문 유지, 줄임은 상단만 */
+  .lp-brand .sansup-wm-line1 { max-width: none; }
+}
+
+
+/* t308: forest / permaculture intro photos (licensed commons copies) */
+.lp-forest { padding: clamp(20px, 4vw, 48px) clamp(14px, 4vw, 48px); background: linear-gradient(#eef5ef, #f7faf6); }
+.lp-forest h2 { font-size: clamp(24px, 3vw, 32px); color: var(--g1); margin: 0 0 10px; }
+.lp-forest-lead { max-width: 48em; margin: 0 0 18px; font-size: 15px; line-height: 1.65; color: #34463a; }
+.lp-forest-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.lp-forest-card { margin: 0; background: #fff; border: 1px solid #dfe9e1; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.lp-forest-card img { width: 100%; max-height: clamp(160px, 22vw, 220px); aspect-ratio: 16 / 9; object-fit: cover; object-position: center; display: block; background: var(--g4); }
+.lp-forest-card figcaption { padding: 12px 14px 14px; }
+.lp-forest-card h3 { margin: 0 0 6px; font-size: 16px; color: var(--g1); }
+.lp-forest-card p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.55; color: #42564a; }
+.lp-photo-credit { font-size: 11px; color: #5f7466; text-decoration: underline; }
+@media (max-width: 900px) {
+  .lp-forest-grid { grid-template-columns: 1fr; }
+  .lp-hero-shot { max-width: 100%; }
+  .lp-hero-shot img { max-height: 260px; }
+  .lp-forest-card img { max-height: 200px; }
+  .lp-card-img { max-height: 240px; }
+}
+@media (max-width: 420px) {
+  .lp-forest-grid { grid-template-columns: 1fr; }
+  .lp-hero-shot img { max-height: 210px; }
+  .lp-forest-card img { max-height: 180px; }
+  .lp-card-img { max-height: 180px; aspect-ratio: 16 / 9; }
+}
+
+/* t315: shrink landing hero/intro/feature image heights; keep text/branding */
+
+.drive-empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 10px 0 12px; }

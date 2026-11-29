@@ -24,7 +24,7 @@ export default function BasicInfoModal({ title, meta, onCancel, onOk }: Props) {
         onMouseDown={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (ok) onOk({ ...m, name: m.name.trim() }); }}
       >
-        <div className="modal-head"><h2><Mascot pose="wave" size={48} className="modal-mascot" />{title}</h2><button type="button" className="x" onClick={onCancel} title="닫기 (Esc)"><X size={18} /></button></div>
+        <div className="modal-head"><h2><Mascot pose="wave" size={52} className="modal-mascot" alt="등산복 입은 주전자가 산에 가자며 손을 흔드는 모습" />{title}</h2><button type="button" className="x" onClick={onCancel} title="닫기 (Esc)"><X size={18} /></button></div>
         <label>정원 이름 <b className="req">*</b>
           <input autoFocus value={m.name} onChange={(e) => set("name", e.target.value)} placeholder="예: 햇살 텃밭" />
         </label>

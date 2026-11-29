@@ -64,7 +64,7 @@ export type PhotoPlacement = {
 export type ToolId =
   | "select" | "boundary" | "zone" | "bed" | "pond"
   | "tree" | "path" | "measure" | "delete"
-  | "house" | "micro" | "guild" | "sector" | "water-flow";
+  | "house" | "micro" | "guild" | "form" | "sector" | "water-flow";
 
 /** 그림 객체 종류. sector/water-flow 는 분석 그룹에서 생성 */
 export type FeatureKind =

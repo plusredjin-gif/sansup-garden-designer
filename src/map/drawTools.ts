@@ -7,6 +7,10 @@ import { getPointResolution } from "ol/proj";
 import type { FeatureKind, FeatureProps, MicroType, ToolId } from "../types/garden";
 import { fmtM, fmtM2 } from "../lib/geo";
 
+/** 지도 라벨 — 사이트 서체(한컴 말랑말랑). Canvas는 웹폰트 로드 후 적용. */
+const MALANG_FONT = "HancomMalangMalang, Pretendard, 'Noto Sans KR', sans-serif";
+
+
 export const KIND_LABEL: Record<FeatureKind, string> = {
   boundary: "경계", zone: "구역", bed: "텃밭", pond: "연못", tree: "나무", path: "길",
   house: "집(기준점)", micro: "미기후", plant: "식물", sector: "섹터", "water-flow": "물흐름", wind: "바람", sun: "해",
@@ -27,7 +31,7 @@ export const MICRO: Record<MicroType, { label: string; icon: string; color: stri
 
 export const DRAW_TYPE: Partial<Record<ToolId, "Polygon" | "LineString" | "Point">> = {
   boundary: "Polygon", zone: "Polygon", bed: "Polygon", pond: "Polygon", path: "LineString", "water-flow": "LineString",
-  tree: "Point", house: "Point", micro: "Point", guild: "Point",
+  tree: "Point", house: "Point", micro: "Point", guild: "Point", form: "Point",
 };
 
 export const colorOf = (kind: FeatureKind, p: FeatureProps) =>
@@ -41,7 +45,7 @@ const hexA = (hex: string, a: number) => {
 
 const label = (text: string, opts: Record<string, unknown> = {}) =>
   new Text({
-    text, font: "600 12px Pretendard, 'Noto Sans KR', sans-serif", fill: new Fill({ color: "#fff" }),
+    text, font: `600 12px ${MALANG_FONT}`, fill: new Fill({ color: "#fff" }),
     stroke: new Stroke({ color: "rgba(0,0,0,.75)", width: 3 }), overflow: true, ...opts,
   });
 
@@ -66,7 +70,7 @@ export function featureStyle(f: FeatureLike, resolution: number, selected: boole
   if (kind === "plant" && geom instanceof Point) {
     return [new Style({
       image: new CircleStyle({ radius: 6, fill: new Fill({ color: hexA(c, 0.9) }), stroke: new Stroke({ color: selected ? "#fff" : "#1b5e20", width: selected ? 3 : 1.5 }) }),
-      text: resolution < 0.07 ? label(p.label || p.role || "", { offsetY: 14, font: "11px sans-serif" }) : undefined, zIndex: 7,
+      text: resolution < 0.07 ? label(p.label || p.role || "", { offsetY: 14, font: `11px ${MALANG_FONT}` }) : undefined, zIndex: 7,
     })];
   }
   if (kind === "house" && geom instanceof Point) {
@@ -79,8 +83,8 @@ export function featureStyle(f: FeatureLike, resolution: number, selected: boole
     const m = MICRO[p.microType ?? "sunny"];
     return [new Style({
       image: new CircleStyle({ radius: 13, fill: new Fill({ color: hexA(m.color, 0.9) }), stroke: new Stroke({ color: "#fff", width: selected ? 4 : 2 }) }),
-      text: new Text({ text: m.icon, font: "15px sans-serif", fill: new Fill({ color: "#fff" }) }), zIndex: 8,
-    }), new Style({ text: label(p.name || m.label, { offsetY: 24, font: "11px sans-serif" }), zIndex: 8 })];
+      text: new Text({ text: m.icon, font: `15px ${MALANG_FONT}`, fill: new Fill({ color: "#fff" }) }), zIndex: 8,
+    }), new Style({ text: label(p.name || m.label, { offsetY: 24, font: `11px ${MALANG_FONT}` }), zIndex: 8 })];
   }
   if (geom instanceof LineString) {
     const w = kind === "path" ? Math.max(3, mToPx(p.widthM ?? 1, resolution, geom.getCoordinateAt(0.5))) : 3;
@@ -130,14 +134,14 @@ export function overlayStyle(f: FeatureLike): Style[] {
     case "sunrise": return [line("#ff9800", 2, [6, 5])];
     case "sunset": return [line("#ef5350", 2, [6, 5])];
     case "shade": return [new Style({ fill: new Fill({ color: "rgba(20,20,40,.42)" }), stroke: new Stroke({ color: "rgba(20,20,40,.6)", width: 1 }) })];
-    case "wind": return [new Style({ fill: new Fill({ color: "rgba(144,202,249,.5)" }), stroke: new Stroke({ color: "#1565c0", width: 1.5 }), text: t ? label(t, { font: "11px sans-serif" }) : undefined })];
+    case "wind": return [new Style({ fill: new Fill({ color: "rgba(144,202,249,.5)" }), stroke: new Stroke({ color: "#1565c0", width: 1.5 }), text: t ? label(t, { font: `11px ${MALANG_FONT}` }) : undefined })];
     case "road": return [new Style({ stroke: new Stroke({ color: "rgba(244,67,54,.85)", width: 4 }) })];
     case "noise-ring": return [line("rgba(244,67,54,.85)", 1.5, [4, 4])];
     case "slope": return [line("#29b6f6", 4), ...arrowHead("#29b6f6")];
     case "swale": return [new Style({ stroke: new Stroke({ color: "#00e5ff", width: 3, lineDash: [12, 6] }), text: t ? label(t, { placement: "line", offsetY: 12 }) : undefined })];
     case "pick-img": return [new Style({ image: new CircleStyle({ radius: 7, fill: new Fill({ color: "#e040fb" }), stroke: new Stroke({ color: "#fff", width: 2 }) }), text: label(t, { offsetY: -16 }) })];
     case "pick-map": return [new Style({ image: new RegularShape({ points: 4, radius: 9, angle: Math.PI / 4, fill: new Fill({ color: "#00e676" }), stroke: new Stroke({ color: "#000", width: 2 }) }), text: label(t, { offsetY: -16 }) })];
-    case "measure": return [new Style({ stroke: new Stroke({ color: "#fff", width: 3, lineDash: [6, 4] }), fill: new Fill({ color: "rgba(255,255,255,.15)" }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: "#fff" }) }), text: label(t, { font: "700 14px sans-serif" }) })];
+    case "measure": return [new Style({ stroke: new Stroke({ color: "#fff", width: 3, lineDash: [6, 4] }), fill: new Fill({ color: "rgba(255,255,255,.15)" }), image: new CircleStyle({ radius: 4, fill: new Fill({ color: "#fff" }) }), text: label(t, { font: `700 14px ${MALANG_FONT}` }) })];
   }
   return [];
 }

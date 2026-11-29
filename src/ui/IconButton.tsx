@@ -11,13 +11,18 @@ type Props = {
   vertical?: boolean;
 };
 
+function canHover(): boolean {
+  if (typeof window === "undefined" || typeof matchMedia !== "function") return true;
+  return matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
 export default function IconButton({ icon: Icon, label, shortcut, active, disabled, tip, onClick }: Props) {
   const title = tip ?? (shortcut ? `${label} (${shortcut})` : label);
   return (
     <button
       type="button"
       className={`icon-btn ${active ? "active" : ""}`}
-      title={title}
+      title={canHover() ? title : undefined}
       aria-label={title}
       disabled={disabled}
       onClick={onClick}

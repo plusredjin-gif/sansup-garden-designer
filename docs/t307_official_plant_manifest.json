@@ -1,0 +1,120 @@
+{
+  "generated": "2026-11-10 07:59 Asia/Seoul",
+  "productionReference": {
+    "id": "4d2ef477-e19c-42ba-ae86-85e01d24a387",
+    "deployedKST": "2026-11-10 01:11:35 Asia/Seoul",
+    "urls": [
+      "https://garden.plustree.net/",
+      "https://4d2ef477.plustree-garden.pages.dev"
+    ],
+    "evidence": "app/shots/prod_t300/REPORT_ko.md",
+    "note": "아래 sources/UI 변경은 이 production에 미포함(로컬만)."
+  },
+  "sources": [
+    {
+      "id": "kfs_forest_plants_15133863",
+      "title": "산림청_숲에 사는 식물 정보",
+      "org": "산림청",
+      "detailUrl": "https://www.data.go.kr/data/15133863/fileData.do",
+      "license": "이용허락범위 제한 없음",
+      "access": "portal_public_preview_sample",
+      "rowsInBundle": 50,
+      "rowsOnPortalMeta": 179,
+      "localFile": "vendor/public-plant-src/forest_forest_plants_preview.csv",
+      "accessNote": "포털 파일데이터 상세 화면의 공개 미리보기(표)와 같은 수준의 샘플 50행만 번들. 전체 CSV 자동 다운로드는 captcha/세션으로 실패했으며, captcha 우회·비공개/undocumented API 호출은 하지 않음·하지 말 것. 전체 179행은 사용자가 포털에서 내려받아 vendor CSV를 교체한 뒤 scripts/import_official_plants.py 로 재생성.",
+      "categoryMapping": "CSV 컬럼 '구분' 값 목본류→category woody, 초본류→herb. layer는 동일 행의 '안내'에 교목/관목/아교목이 명시된 경우만 세분, 없으면 목본/초본."
+    },
+    {
+      "id": "kna_woodland300_extract",
+      "title": "숲정원을 위한 식물 300종 (국립수목원 간행물 추출)",
+      "org": "국립수목원",
+      "license": "미확인(공공누리 여부 판권면에서 확인 못 함)",
+      "access": "local_extract_json",
+      "sourcePathExternal": "/workspace/work/p300.json",
+      "pdfLocal": "/workspace/src/숲정원을위한식물300종.pdf",
+      "rowsInBundle": 300,
+      "accessNote": "재생성 입력만 외부 경로 참조. 앱 public에 PDF/JSON 원문 대량 복제 없음. UI는 매칭 필드 요약 + licenseStatus unverified disclaimer. 본문 전재 금지."
+    }
+  ],
+  "inputsReproducibility": {
+    "guildJson": "public/data/plant_guilds.json",
+    "kfsPreviewCsv": "vendor/public-plant-src/forest_forest_plants_preview.csv",
+    "p300Json": "/workspace/work/p300.json",
+    "p300Note": "앱 저장소 밖 경로. 원본 무단 복제하지 않음. 재생성 시 --p300 로 지정."
+  },
+  "photoAttribution": [
+    {
+      "file": "public/landing/forest/voedselbos.jpg",
+      "title": "Voedselbos op Landgoed Doornik",
+      "license": "CC0",
+      "commons": "https://commons.wikimedia.org/wiki/File:Voedselbos_op_Landgoed_Doornik.jpg",
+      "author": "Lendskaip",
+      "use": "landing cards 1+3 (card3 reuse); Read-verified real forest garden photo",
+      "visual": "grassy path through multi-layer trees/shrubs, blue sky"
+    },
+    {
+      "file": "public/landing/forest/wen.jpg",
+      "title": "Wen Rolland - Forêts Nourricière",
+      "license": "CC BY-SA 4.0",
+      "commons": "https://commons.wikimedia.org/wiki/File:Wen_Rolland_-_Forêts_Nourricière.jpg",
+      "author": "Wenrolland",
+      "use": "landing card 2; Read-verified real forest-garden guild photo",
+      "visual": "fruit tree, lupines/flowers, grasses, woodland edge"
+    },
+    {
+      "file": "public/landing/forest/claire.jpg",
+      "title": "Claire Gregorys Permaculture garden",
+      "license": "CC BY-SA 3.0",
+      "commons": "https://commons.wikimedia.org/wiki/File:Claire_Gregorys_Permaculture_garden.jpg",
+      "author": "Claire Gregory / Mueller felix",
+      "use": "NOT used in landing (Read: suburban yard with houses/buildings; t308 wants forest not buildings)",
+      "visual": "aerial backyard polytunnel greenhouse trampoline roofs"
+    },
+    {
+      "file": "REMOVED public/landing/forest/agroforestry.jpg",
+      "title": "Agroforestry-3.JPG",
+      "license": "Public domain",
+      "commons": "https://commons.wikimedia.org/wiki/File:Agroforestry-3.JPG",
+      "use": "REMOVED from landing+public — Read: hand-drawn English mind map, not a forest photo",
+      "visual": "diagram Agroforestry/Trees/grafting notes"
+    },
+    {
+      "file": "REMOVED public/landing/forest/maintenance.jpg",
+      "title": "Forest Garden Maintenance.jpg",
+      "license": "CC BY-SA 3.0",
+      "commons": "https://commons.wikimedia.org/wiki/File:Forest_Garden_Maintenance.jpg",
+      "use": "REMOVED from landing+public — Read: FOREST GARDEN/ORCHARD/PASTURE labeled composite infographic",
+      "visual": "spectrum collage with English labels"
+    }
+  ],
+  "stats": {
+    "guildPlants": 60,
+    "guildWithAnyOfficialMatch": 27,
+    "guildWithKfsPreview": 2,
+    "guildWithKna300": 26,
+    "guildWithBothKfsAndKna": 1,
+    "guildMatchUnionExplain": "27 = 2(KFS)+26(kna)−1(교집합)",
+    "officialPreviewRows": 50,
+    "officialPreviewRowsNote": "KFS CSV 미리보기 50행(포털 메타 179의 일부)",
+    "officialNewSelectable": 49
+  },
+  "badgeSemantics": {
+    "공식자료": "공공 미리보기·추출 출처 표시. 생육 수치 확정·길드 효과 검증이 아님.",
+    "자료매칭": "국명·학명 일치만. 추천 아님."
+  },
+  "photoNote": "t312fix: intro cards use only Read-verified forest photos (voedselbos×2 + wen). Diagrams removed. claire kept on disk unused.",
+  "t314FeatureHero": {
+    "note": "Landing feature cards + hero no longer use urban satellite UI screenshots. Files under public/landing/*.jpg reuse voedselbos (CC0) or wen (CC BY-SA 4.0). Alts say 숲정원 이미지 예시, not app screenshots. Originals in app/_backups_t314/landing_jpgs/.",
+    "replaced": [
+      "hero.jpg",
+      "search.jpg",
+      "zones.jpg",
+      "analysis.jpg",
+      "guild.jpg",
+      "water.jpg",
+      "photo.jpg",
+      "export.jpg"
+    ],
+    "deployment": "15f7924d-b93a-47bf-9639-6f0121e31eee"
+  }
+}
