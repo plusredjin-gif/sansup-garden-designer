@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="true"?>
+<response>
+  <header>
+    <result_Code>200</result_Code>
+    <result_Msg>OK</result_Msg>
+  </header>
+  <body>
+    <items>
+      <item>
+        <stdg_Cd>5271033000</stdg_Cd>
+        <bjd_Nm>전라북도 완주군 이서면</bjd_Nm>
+        <exceswell_Drain_Area>12</exceswell_Drain_Area>
+        <well_Drain_Area>340</well_Drain_Area>
+        <moderwell_Drain_Area>80</moderwell_Drain_Area>
+        <moderpoor_Drain_Area>5</moderpoor_Drain_Area>
+        <poor_Drain_Area>0</poor_Drain_Area>
+        <excespoor_Drain_Area>0</excespoor_Drain_Area>
+      </item>
+    </items>
+  </body>
+</response>

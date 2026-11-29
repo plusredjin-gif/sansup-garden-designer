@@ -87,12 +87,12 @@ const watch = (p, tag) => { p.on('pageerror', e => errs.push(`${tag} pageerror $
       const hit = q.includes('vnd.google-apps.folder') ? all.filter(f => f.folder && f.name === '정원설계') : all.filter(f => !f.folder && f.name.includes('.garden.json') && q.includes(`'${f.parent}' in parents`));
       return json({ files: hit.map(({ id, name, modifiedTime }) => ({ id, name, modifiedTime })) });
     }
-    if (u.pathname === '/drive/v3/files' && m === 'POST') { const b = JSON.parse(req.postData()); const id = 'fold' + (++drive.seq); drive.files.set(id, { id, name: b.name, folder: true, modifiedTime: now() }); return json({ id }); }
+    if (u.pathname === '/drive/v3/files' && m === 'POST') { const b = JSON.parse(req.postData()); const id = 'foldxxxxxxxx' + (++drive.seq); drive.files.set(id, { id, name: b.name, folder: true, modifiedTime: now() }); return json({ id }); }
     const parseMp = (buf) => { const s = buf.toString('utf8'); const parts = s.split(/--sanstree[a-z0-9]+/); const meta = JSON.parse(parts[1].split('\r\n\r\n')[1]); const body = parts[2].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, ''); return { meta, body }; };
-    if (u.pathname === '/upload/drive/v3/files' && u.searchParams.get('uploadType') === 'multipart' && m === 'POST') { const { meta, body } = parseMp(req.postDataBuffer()); const id = 'g' + (++drive.seq); drive.files.set(id, { id, name: meta.name, parent: meta.parents?.[0], body, mime: meta.mimeType, modifiedTime: now() }); return json({ id, name: meta.name, modifiedTime: now() }); }
+    if (u.pathname === '/upload/drive/v3/files' && u.searchParams.get('uploadType') === 'multipart' && m === 'POST') { const { meta, body } = parseMp(req.postDataBuffer()); const id = 'gardenxxxx' + (++drive.seq); drive.files.set(id, { id, name: meta.name, parent: meta.parents?.[0], body, mime: meta.mimeType, modifiedTime: now() }); return json({ id, name: meta.name, modifiedTime: now() }); }
     let mm;
     if ((mm = u.pathname.match(/^\/upload\/drive\/v3\/files\/([^/]+)$/)) && m === 'PATCH') { const f = drive.files.get(mm[1]); if (!f) return json({ error: { message: 'nf' } }, 404); const { meta, body } = parseMp(req.postDataBuffer()); Object.assign(f, { name: meta.name, body, modifiedTime: now() }); return json({ id: f.id, name: f.name, modifiedTime: f.modifiedTime }); }
-    if (u.pathname === '/upload/drive/v3/files' && u.searchParams.get('uploadType') === 'resumable' && m === 'POST') { const meta = JSON.parse(req.postData()); const id = 'p' + (++drive.seq); drive.files.set(id, { id, name: meta.name, parent: meta.parents?.[0], pending: true }); return route.fulfill({ status: 200, headers: { ...cors, location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${id}` }, body: '' }); }
+    if (u.pathname === '/upload/drive/v3/files' && u.searchParams.get('uploadType') === 'resumable' && m === 'POST') { const meta = JSON.parse(req.postData()); const id = 'photoxxxxx' + (++drive.seq); drive.files.set(id, { id, name: meta.name, parent: meta.parents?.[0], pending: true }); return route.fulfill({ status: 200, headers: { ...cors, location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${id}` }, body: '' }); }
     if (u.pathname === '/upload/drive/v3/files' && m === 'PUT') { const id = u.searchParams.get('upload_id'); const f = drive.files.get(id); f.bin = req.postDataBuffer(); f.pending = false; return json({ id }); }
     if ((mm = u.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)) && u.searchParams.get('alt') === 'media') { const f = drive.files.get(mm[1]); if (!f) return json({ error: { message: 'nf' } }, 404); return route.fulfill({ status: 200, headers: cors, body: f.bin ?? f.body }); }
     return json({ error: { message: 'unmocked ' + u.pathname } }, 400);
@@ -133,28 +133,43 @@ const watch = (p, tag) => { p.on('pageerror', e => errs.push(`${tag} pageerror $
   await p.locator('.drive-panel li button').first().waitFor({ timeout: 5000 });
   ok('C_listItems', await p.locator('.drive-panel li button').allInnerTexts());
   await p.screenshot({ path: SH + '23_landing_drive_list.png' });
-  const mediaBefore = drive.calls.filter(c => c.includes('/files/p')).length;
+  const mediaBefore = drive.calls.filter(c => c.includes('/files/photoxxxxx')).length;
   await p.locator('.drive-panel li button').first().click(); await p.waitForTimeout(1500);
   ok('C_openedMsg', await p.locator('body').innerText().then(t => /드라이브에서 .* 열었어요/.test(t)));
-  ok('C_photoDownloadedFromDrive', drive.calls.filter(c => c.includes('/files/p')).length - mediaBefore);
+  ok('C_photoDownloadedFromDrive', drive.calls.filter(c => c.includes('/files/photoxxxxx')).length - mediaBefore);
   ok('C_photoPaintedAfterOpen', await p.locator('[data-testid=photo-res]').count());
   ok('C_photosAfterOpen', await p.evaluate(() => new Promise(res => { const r = indexedDB.open('permaculture-garden'); r.onsuccess = () => { const c = r.result.transaction('photos').objectStore('photos').count(); c.onsuccess = () => { r.result.close(); res(c.result); }; }; })));
-  // 토큰 만료 ① 조용한 재요청 성공
-  const expire = (fail) => p.evaluate((fail) => { const k = 'sanstree-session'; const s = JSON.parse(sessionStorage.getItem(k)); s.expiresAt = Date.now() - 1000; sessionStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('gisfail', fail ? '1' : '0'); }, fail);
-  await expire(false); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(500);
-  await p.getByRole('button', { name: '드라이브에서 열기' }).click();
-  await p.locator('.drive-panel li button').first().waitFor({ timeout: 5000 });
-  ok('C_silentRefresh', { prompts: await p.evaluate(() => window.__gis.prompts), banner: await p.locator('.reconnect').count(), listed: await p.locator('.drive-panel li button').count() });
-  // ② 조용한 재요청 실패 → 다시 연결 배너
-  await expire(true); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(500);
-  await p.getByRole('button', { name: '드라이브에서 열기' }).click();
+  // 토큰은 메모리만 — 새로고침 후 세션 없음 → 다시 연결 배너(lastEmail 유지)
+  ok('C_noTokenInStorage', await p.evaluate(() => ({
+    session: sessionStorage.getItem('sanstree-session'),
+    last: localStorage.getItem('sanstree-last-user'),
+  })));
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(500);
   await p.locator('.reconnect').waitFor({ timeout: 5000 }).catch(() => {});
+  ok('C_reconnectAfterReload', await p.locator('.reconnect').count());
+  await p.screenshot({ path: SH + '23_landing_reconnect.png' });
+  // 같은 탭에서 메모리 세션 만료 → 조용한 재요청 성공
+  await p.evaluate(() => { sessionStorage.setItem('gisfail', '0'); if (window.__gis) window.__gis.fail = false; });
+  await p.locator('.reconnect button').click(); await p.waitForTimeout(1200);
+  ok('C_reconnectGone', (await p.locator('.reconnect').count()) === 0);
+  const expireMem = (fail) => p.evaluate((fail) => {
+    sessionStorage.setItem('gisfail', fail ? '1' : '0');
+    if (window.__gis) window.__gis.fail = !!fail;
+    window.__sanstreeAuth?.expireSessionForTest?.();
+  }, fail);
+  await expireMem(false);
+  await p.getByRole('button', { name: '드라이브에서 열기' }).click();
+  await p.locator('.drive-panel li button').first().waitFor({ timeout: 8000 });
+  ok('C_silentRefresh', { prompts: await p.evaluate(() => window.__gis.prompts), banner: await p.locator('.reconnect').count(), listed: await p.locator('.drive-panel li button').count() });
+  // 조용한 재요청 실패 → 다시 연결 배너
+  await expireMem(true);
+  await p.getByRole('button', { name: '드라이브에서 열기' }).click();
+  await p.locator('.reconnect').waitFor({ timeout: 8000 }).catch(() => {});
   ok('C_reconnectBanner', await p.locator('.reconnect').count());
   ok('C_listErrShown', await p.locator('.drive-panel .err').count());
-  await p.screenshot({ path: SH + '23_landing_reconnect.png' });
-  await p.evaluate(() => { window.__gis.fail = false; });
-  await p.locator('.reconnect button').click(); await p.waitForTimeout(700);
-  ok('C_reconnectGone', (await p.locator('.reconnect').count()) === 0);
+  await p.evaluate(() => { sessionStorage.setItem('gisfail', '0'); if (window.__gis) window.__gis.fail = false; });
+  await p.locator('.reconnect button').click(); await p.waitForTimeout(1200);
+  ok('C_reconnectGone2', (await p.locator('.reconnect').count()) === 0);
   await p.getByRole('button', { name: '로그아웃' }).click(); await p.waitForTimeout(300);
   ok('C_afterLogout', await p.locator('.account').innerText());
   ok('C_revoked', await p.evaluate(() => window.__gis.revoked));

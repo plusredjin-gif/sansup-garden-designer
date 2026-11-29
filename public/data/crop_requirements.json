@@ -1,0 +1,126 @@
+{
+  "version": "2026-11-09",
+  "portal": "https://www.nongsaro.go.kr/portal/portalMain.ps?menuId=PS00001",
+  "disclaimer": [
+    "지역 토양특성 통계(법정동 면적 비율)는 필지 실측이 아닙니다.",
+    "아래 요구조건은 농사로 공개 작물 안내에서 확인한 문구만 옮긴 것입니다.",
+    "pH·양분·병해·적기는 통계에 없어 적합 확정 점수로 쓰지 않습니다.",
+    "현장 배수·토성·일조를 확인한 뒤 심으세요."
+  ],
+  "crops": [
+    {
+      "id": "pepper",
+      "ko": "고추",
+      "sources": [
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=101628&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 고추 (잘 자라는 환경조건)",
+          "quotes": [
+            "토양조건 : 수분을 잘 보유하고 물빠짐도 잘되는 양토 또는 식양토가 좋음",
+            "토양산도 : pH6.0∼6.5, pH 5.0이하의 산성조건에서는 고추가 잘 자라지 못하고 역병이 발생하기쉬움"
+          ]
+        },
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=228581&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 도시농업 밭 만들기 (이랑)",
+          "quotes": [
+            "골이랑(좁은 이랑) … 고추, 감자, 고구마와 같이 특히 물빠짐이 좋아야 하는 작물에 활용"
+          ]
+        }
+      ],
+      "needsGoodDrainage": true,
+      "preferredTextures": ["양토", "식양토", "사양토", "사양질"],
+      "avoidTextures": [],
+      "fieldChecks": ["물빠짐(배수)", "양토·식양토 여부", "토양 pH(통계에 없음·검정 권장)"],
+      "notes": "pH는 법정동 통계에 없으므로 추천 조건에서 제외하고 현장 검정 항목으로만 안내합니다."
+    },
+    {
+      "id": "potato",
+      "ko": "감자",
+      "sources": [
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=101612&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 감자 텃밭가꾸기",
+          "quotes": [
+            "적합한 토양은 참흙 또는 모래참흙이며 작토층이 깊고 유기물이 풍부하며 배수와 통기가 양호한 지역이 좋다.",
+            "감자는 과습보다는 비교적 건조한 편이 재배에 유리하다"
+          ]
+        },
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=228581&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 도시농업 밭 만들기 (이랑)",
+          "quotes": [
+            "골이랑(좁은 이랑) … 고추, 감자, 고구마와 같이 특히 물빠짐이 좋아야 하는 작물에 활용"
+          ]
+        }
+      ],
+      "needsGoodDrainage": true,
+      "preferredTextures": ["양토", "사양토", "사양질", "세사양토", "미사질양토"],
+      "avoidTextures": [],
+      "fieldChecks": ["배수·통기", "참흙(양토)·모래참흙(사양토) 여부", "과습 여부"],
+      "notes": "재배일정은 지역·기후에 따라 다르므로 적기를 단정하지 않습니다."
+    },
+    {
+      "id": "cabbage",
+      "ko": "배추",
+      "sources": [
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=101627&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 배추",
+          "quotes": [
+            "토양조건 : 토양이 깊고 보수력과 물빠짐이 좋고 가벼운 토양이 좋음"
+          ]
+        }
+      ],
+      "needsGoodDrainage": true,
+      "preferredTextures": ["사양토", "사양질", "세사양토", "양토", "미사질양토"],
+      "avoidTextures": [],
+      "fieldChecks": ["물빠짐", "가벼운(사질) 토양 여부", "유효토심"],
+      "notes": "추대 관련 온도 조건은 안내되나, 이 앱은 적기·기후를 확정하지 않습니다."
+    },
+    {
+      "id": "lettuce",
+      "ko": "상추",
+      "sources": [
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=101641&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 상추",
+          "quotes": [
+            "토양조건 : 토양에 대한 적응력이 상당히 좋아 통기성과 수분함량이 충분한 토양이라면 어디서든 잘 재배된다."
+          ]
+        },
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=228581&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 도시농업 밭 만들기 (이랑)",
+          "quotes": [
+            "평이랑 … 상추 등 엽채류 등을 심을 때 활용"
+          ]
+        }
+      ],
+      "needsGoodDrainage": false,
+      "preferredTextures": [],
+      "avoidTextures": [],
+      "fieldChecks": ["통기성", "수분 공급"],
+      "notes": "토성·배수 통계만으로는 가부를 좁히기 어렵습니다. 통기·수분 현장 확인 후 검토하세요."
+    },
+    {
+      "id": "kidney_bean",
+      "ko": "강낭콩",
+      "sources": [
+        {
+          "url": "https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?cntntsNo=101631&menuId=PS03172&sSeCode=335001",
+          "title": "농사로 · 강낭콩",
+          "quotes": [
+            "토양조건 : 수분을 잘 보유하고 물빠짐도 잘되는 식양토가 좋음",
+            "토양수분 : 습해에 비교적 약하여 습해를 받으면 아래쪽 잎이 누렇게 변하여 낙엽의 시기가 빨리 오고 인산흡수가 저해되므로 배수에 관심을 가져야 함"
+          ]
+        }
+      ],
+      "needsGoodDrainage": true,
+      "preferredTextures": ["식양토", "식양질", "양토", "미사질식양토"],
+      "avoidTextures": [],
+      "fieldChecks": ["배수(습해 주의)", "식양토 여부"],
+      "notes": "습해에 약하다는 안내가 있으므로 배수 불량 통계면 개선·이랑을 먼저 검토하세요."
+    }
+  ]
+}
