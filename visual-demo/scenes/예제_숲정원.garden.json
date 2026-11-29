@@ -1,0 +1,377 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "name": "예제 숲정원",
+    "author": "학습예제",
+    "createdAt": "2026-11-09T23:48:00Z",
+    "updatedAt": "2026-11-09T23:48:00Z",
+    "purpose": "실제 가상 설계 학습자료. 실제 부지·사용자 위치 아님. 합성 좌표(Null Island 근처)는 표현용. 상공 사진은 CC0 예시이며 원본 높이·축척 정확도를 약속하지 않음. 입지분석·토양 API 수치 없음.",
+    "climateZone": "학습용(허구)",
+    "northDeg": 0,
+    "areaM2": 5200
+  },
+  "place": {
+    "query": "학습용 합성좌표 (실제 주소 아님)",
+    "center": {
+      "lon": 0.0,
+      "lat": 0.0
+    },
+    "bbox": {
+      "west": -0.00041000000000000005,
+      "south": -0.00035,
+      "east": 0.00041000000000000005,
+      "north": 0.00035
+    },
+    "zoom": 18,
+    "basemap": {
+      "provider": "vworld-satellite",
+      "attribution": "브이월드(국토교통부)"
+    }
+  },
+  "features": [
+    {
+      "id": "b-40af74d9",
+      "kind": "boundary",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -0.00036,
+              -0.0003
+            ],
+            [
+              -0.00036,
+              0.0003
+            ],
+            [
+              0.00036,
+              0.0003
+            ],
+            [
+              0.00036,
+              -0.0003
+            ],
+            [
+              -0.00036,
+              -0.0003
+            ]
+          ]
+        ]
+      },
+      "props": {
+        "name": "경계",
+        "shape": {
+          "mode": "rectangle"
+        },
+        "areaM2": 5200,
+        "note": "학습용 허구 경계"
+      }
+    },
+    {
+      "id": "z-3ded3b27",
+      "kind": "zone",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -0.000252,
+              -0.000165
+            ],
+            [
+              -0.000252,
+              7.5e-05
+            ],
+            [
+              -2e-05,
+              7.5e-05
+            ],
+            [
+              -2e-05,
+              -0.000165
+            ],
+            [
+              -0.000252,
+              -0.000165
+            ]
+          ]
+        ]
+      },
+      "props": {
+        "name": "Zone 1",
+        "zone": 1,
+        "color": "#81c784",
+        "shape": {
+          "mode": "rectangle"
+        },
+        "areaM2": 320
+      }
+    },
+    {
+      "id": "z-fc5ded1b",
+      "kind": "zone",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              2e-05,
+              -0.00011999999999999999
+            ],
+            [
+              2e-05,
+              0.00010499999999999999
+            ],
+            [
+              0.00023400000000000002,
+              0.00010499999999999999
+            ],
+            [
+              0.00023400000000000002,
+              -0.00011999999999999999
+            ],
+            [
+              2e-05,
+              -0.00011999999999999999
+            ]
+          ]
+        ]
+      },
+      "props": {
+        "name": "Zone 2",
+        "zone": 2,
+        "color": "#aed581",
+        "shape": {
+          "mode": "rectangle"
+        },
+        "areaM2": 280
+      }
+    },
+    {
+      "id": "bed-a7eb4426",
+      "kind": "bed",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              5e-05,
+              -0.00010499999999999999
+            ],
+            [
+              5e-05,
+              -2e-05
+            ],
+            [
+              0.00022,
+              -2e-05
+            ],
+            [
+              0.00022,
+              -0.00010499999999999999
+            ],
+            [
+              5e-05,
+              -0.00010499999999999999
+            ]
+          ]
+        ]
+      },
+      "props": {
+        "name": "텃밭",
+        "shape": {
+          "mode": "rectangle"
+        },
+        "areaM2": 45
+      }
+    },
+    {
+      "id": "pond-e6bc6ba0",
+      "kind": "pond",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -0.00012,
+              8e-05
+            ],
+            [
+              -2e-05,
+              0.00018
+            ],
+            [
+              0.0001,
+              0.00014
+            ],
+            [
+              6e-05,
+              4e-05
+            ],
+            [
+              -0.00012,
+              8e-05
+            ]
+          ]
+        ]
+      },
+      "props": {
+        "name": "연못",
+        "shape": {
+          "mode": "polygon"
+        },
+        "areaM2": 28
+      }
+    },
+    {
+      "id": "path-0e7f351f",
+      "kind": "path",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -0.000306,
+            0.0
+          ],
+          [
+            0.000306,
+            0.0
+          ]
+        ]
+      },
+      "props": {
+        "name": "주요 길",
+        "widthM": 1.2,
+        "lengthM": 70
+      }
+    },
+    {
+      "id": "tree-0745ffe2",
+      "kind": "tree",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.00014,
+          -6e-05
+        ]
+      },
+      "props": {
+        "name": "밤 길드(숲가장자리형)",
+        "label": "밤나무",
+        "plantId": "bam",
+        "guildId": "guild-15c69b7e",
+        "role": "중심 나무",
+        "canopyM": 2,
+        "heightM": 4
+      }
+    },
+    {
+      "id": "pl-04772e2f",
+      "kind": "plant",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.0001,
+          -2e-05
+        ]
+      },
+      "props": {
+        "label": "조록싸리",
+        "plantId": "joroksari",
+        "role": "질소고정",
+        "guildId": "guild-15c69b7e"
+      }
+    },
+    {
+      "id": "pl-ba34b8ab",
+      "kind": "plant",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.00018,
+          -0.0001
+        ]
+      },
+      "props": {
+        "label": "개암나무",
+        "plantId": "gaeam",
+        "role": "식용 관목층",
+        "guildId": "guild-15c69b7e"
+      }
+    },
+    {
+      "id": "pl-5c1a06a6",
+      "kind": "plant",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.00012,
+          -0.00012
+        ]
+      },
+      "props": {
+        "label": "참취",
+        "plantId": "chamchwi",
+        "role": "반그늘 산나물",
+        "guildId": "guild-15c69b7e"
+      }
+    },
+    {
+      "id": "tree-257c6316",
+      "kind": "tree",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          0.00014,
+          8e-05
+        ]
+      },
+      "props": {
+        "label": "감나무",
+        "plantId": "gam",
+        "canopyM": 2,
+        "heightM": 4
+      }
+    },
+    {
+      "id": "pl-cde0ea9e",
+      "kind": "plant",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          0.00018,
+          5e-05
+        ]
+      },
+      "props": {
+        "label": "배초향",
+        "plantId": "baechohyang",
+        "role": "꽃가루받이유인"
+      }
+    }
+  ],
+  "ui": {
+    "activeLayerIds": [
+      "satellite"
+    ],
+    "lastTool": "select"
+  },
+  "photo": {
+    "id": "photo-c2c81012",
+    "name": "aerial_forest_cc0_1600.jpg",
+    "widthPx": 1600,
+    "heightPx": 1200,
+    "fileBytes": 520412,
+    "center": [
+      0.0,
+      0.0
+    ],
+    "mPerPx": 0.06875,
+    "rotationDeg": 0,
+    "opacity": 1,
+    "visible": true,
+    "hideSatellite": true,
+    "source": "manual"
+  }
+}
