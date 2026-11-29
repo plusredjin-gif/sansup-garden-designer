@@ -7,3 +7,26 @@ node_modules
 *.backup[0-9]*
 .env.*
 !.env.example
+
+# local API secrets (never commit)
+secrets/
+.dev.vars
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
