@@ -25,6 +25,7 @@ import { getArea, getLength } from "ol/sphere";
 import { Style, Stroke, Fill } from "ol/style";
 import { defaults as defaultControls } from "ol/control";
 import { createSatelliteLayer } from "./basemap";
+import { createDemContourLayer, type DemContourLayerHandle, type OverlayInterval } from "./demContours";
 import { featureStyle, overlayStyle, DRAW_TYPE, type OverlayKind } from "./drawTools";
 import { fromOl, toOl, fmtM, fmtM2 } from "../lib/geo";
 import type { GardenFile, GardenFeature, Geometry, ToolId, ShapeMode, AreaShape, PhotoPlacement } from "../types/garden";
@@ -66,6 +67,9 @@ type Props = {
   maxZoom: number;
   onPhotoDrag: (dx: number, dy: number) => void;
   onPhotoPick: (coord3857: [number, number]) => void;
+  onBasemapFallback?: () => void;
+  /** 등고선 겹치기 (AWS 지형 타일) */
+  contour?: { visible: boolean; interval: OverlayInterval; opacity: number };
 };
 
 /** 0.5 m · 1 m 처럼 m 단위로 읽히는 축척 막대 */
@@ -90,12 +94,13 @@ const MapView = forwardRef<MapHandle, Props>(function MapView(p, ref) {
   const selectRef = useRef<Select | null>(null);
   const clickKey = useRef<((e: unknown) => void) | null>(null);
   const photoLayer = useRef<ReturnType<typeof createPhotoLayer> | null>(null);
+  const contourRef = useRef<DemContourLayerHandle | null>(null);
   const [scale, setScale] = useState<{ px: number; label: string; ground: number } | null>(null);
   const cb = useRef(p);
   cb.current = p;
 
   useEffect(() => {
-    const sat = createSatelliteLayer(p.useVworld);
+    const sat = createSatelliteLayer(p.useVworld, () => cb.current.onBasemapFallback?.());
     satRef.current = sat;
     const boxLayer = new VectorLayer({
       source: boxSrc.current,
@@ -114,9 +119,12 @@ const MapView = forwardRef<MapHandle, Props>(function MapView(p, ref) {
     const ph = createPhotoLayer(() => ({ placement: cb.current.photo, bitmap: cb.current.photoBitmap }));
     ph.setZIndex(1);
     photoLayer.current = ph;
+    const c0 = cb.current.contour;
+    const contour = createDemContourLayer({ interval: c0?.interval, opacity: c0?.opacity, visible: !!c0?.visible });
+    contourRef.current = contour;
     const map = new OlMap({
       target: div.current!,
-      layers: [sat, ph, boxLayer, ov, fl, ms],
+      layers: [sat, ph, contour.layer, boxLayer, ov, fl, ms],
       controls: defaultControls({ attributionOptions: { collapsible: false } }),
       view: new View({ center: fromLonLat([p.center.lon, p.center.lat]), zoom: p.zoom, minZoom: 6, maxZoom: p.maxZoom }),
     });
@@ -291,6 +299,15 @@ const MapView = forwardRef<MapHandle, Props>(function MapView(p, ref) {
   }, [p.areaMode]);
 
   useEffect(() => { satRef.current?.setVisible(p.showSatellite); }, [p.showSatellite]);
+
+  const cVisible = !!p.contour?.visible, cInterval = p.contour?.interval ?? "auto", cOpacity = p.contour?.opacity ?? 0.9;
+  useEffect(() => {
+    const c = contourRef.current;
+    if (!c) return;
+    c.setVisible(cVisible);
+    c.setInterval(cInterval);
+    c.setOpacity(cOpacity);
+  }, [cVisible, cInterval, cOpacity]);
 
   useEffect(() => {
     boxSrc.current.clear();

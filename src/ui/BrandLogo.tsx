@@ -1,3 +1,4 @@
+import { publicUrl } from "../lib/publicUrl";
 /** 앱 표시명 — 한글 공식명. 영문 Designer 는 워드마크 보조. */
 export const APP_TITLE = "산숲정원디자이너";
 export const APP_TITLE_EN = "Designer";
@@ -8,7 +9,7 @@ export function PlusTreeLogo({ height = 28 }: { height?: number }) {
   return (
     <img
       className="brand-logo"
-      src="/brand/plustree_logo.png"
+      src={publicUrl("brand/plustree_logo.png")}
       alt="더하기나무"
       height={height}
       style={{ height, width: "auto" }}
@@ -41,7 +42,7 @@ export function SansupWordmark({
   textOnly = false,
 }: WordmarkProps) {
   const h = markHeight ?? (size === "lg" ? 56 : size === "md" ? 40 : 28);
-  const iconSrc = variant === "dark" ? "/brand/sansup-v2/icon-dark.svg" : "/brand/sansup-v2/icon.svg";
+  const iconSrc = variant === "dark" ? publicUrl("brand/sansup-v2/icon-dark.svg") : publicUrl("brand/sansup-v2/icon.svg");
   return (
     <span className={`sansup-wm sansup-wm-${size} ${className}`.trim()} role="img" aria-label={APP_TITLE_FULL}>
       {!textOnly && (

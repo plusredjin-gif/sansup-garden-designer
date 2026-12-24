@@ -12,6 +12,7 @@ type Props = {
   settingsOpen: boolean;
   helpOpen?: boolean;
   mock: boolean;
+  mockReason?: "no-key" | "tile-error";
   canUndo: boolean; canRedo: boolean; analysisOpen: boolean; exportOpen?: boolean; photoOpen?: boolean; account?: React.ReactNode; onHome?: () => void; exportMenu?: React.ReactNode;
   on: {
     newGarden: () => void; open: () => void; save: () => void; info: () => void;
@@ -63,7 +64,7 @@ export default function TopMenu(p: Props) {
         </div>
       </nav>
       <div className="title-area">
-        {p.mock && <span className="badge-mock" title="VITE_VWORLD_KEY가 없어 Esri 위성과 데모 검색을 씁니다">목업: 브이월드 키 없음</span>}
+        {p.mock && <span className="badge-mock" title={p.mockReason === "tile-error" ? "브이월드 타일을 불러오지 못해 Esri World Imagery로 바꿨습니다" : "VITE_VWORLD_KEY가 없어 Esri 위성과 데모 검색을 씁니다"}>{p.mockReason === "tile-error" ? "목업: 브이월드 타일 실패" : "목업: 브이월드 키 없음"}</span>}
         <span className="garden-name">{p.name || "이름없는정원"}{p.author ? ` · ${p.author}` : ""}</span>
         <span className="save-state">{p.saveState}</span>
         {p.account}

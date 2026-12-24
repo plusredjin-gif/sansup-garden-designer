@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnalysisSettings, FeatureProps, GardenFeature, GardenFile, Geometry, MicroType, SectorType, ToolId } from "./types/garden";
 import PropertyPanel from "./ui/PropertyPanel";
 import LayerPanel from "./ui/LayerPanel";
+import ContourControl, { loadContourSettings, saveContourSettings, type ContourSettings } from "./ui/ContourControl";
 import AnalysisPanel, { type Tab } from "./ui/AnalysisPanel";
 import SummaryModal from "./ui/SummaryModal";
 import { History } from "./lib/history";
@@ -57,6 +58,9 @@ type ModalState = null | { kind: "new" } | { kind: "edit" };
 
 export default function App({ onHome }: { onHome?: () => void } = {}) {
   const useVworld = hasKey();
+  const [basemapFallback, setBasemapFallback] = useState(false);
+  const mockBasemap = !useVworld || basemapFallback;
+  const mockReason: "no-key" | "tile-error" | undefined = !useVworld ? "no-key" : basemapFallback ? "tile-error" : undefined;
   const [file, setFile] = useState<GardenFile>(() => emptyGarden());
   const [loaded, setLoaded] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
@@ -65,6 +69,8 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
   const [layersOpen, setLayersOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showSat, setShowSat] = useState(true);
+  const [contour, setContourState] = useState<ContourSettings>(() => loadContourSettings());
+  const setContour = (next: ContourSettings) => { setContourState(next); saveContourSettings(next); };
   const [saveState, setSaveState] = useState("");
   const [msg, setMsg] = useState("");
   const [view, setView] = useState({ lon: 127.5, lat: 36.2, zoom: 7 });
@@ -435,7 +441,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
       <TopMenu
         name={file.meta.name} author={file.meta.author} saveState={saveState + driveLabel} account={account} onHome={onHome}
         areaMode={areaMode} searchOpen={searchOpen} layersOpen={layersOpen} settingsOpen={settingsOpen} helpOpen={helpOpen}
-        mock={!useVworld} canUndo={hist.current.canUndo} canRedo={hist.current.canRedo} analysisOpen={analysisOpen} exportOpen={exportOpen} photoOpen={photoOpen}
+        mock={mockBasemap} mockReason={mockReason} canUndo={hist.current.canUndo} canRedo={hist.current.canRedo} analysisOpen={analysisOpen} exportOpen={exportOpen} photoOpen={photoOpen}
         exportMenu={exportOpen ? <ExportMenu busy={exportBusy} onExport={doExport} onClose={() => !exportBusy && setExportOpen(false)} filenameBase={sanitizeFilename(file.meta.name)} /> : null}
         on={{
           export: () => setExportOpen((v) => !v), photo: () => setPhotoOpen((v) => !v), undo, redo, analysis: () => setAnalysisOpen((v) => !v),
@@ -465,6 +471,11 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
         <main className="map-wrap">
           <MapView
             ref={mapRef} useVworld={useVworld}
+            contour={contour}
+            onBasemapFallback={() => {
+              setBasemapFallback(true);
+              setMsg("브이월드 지도를 불러오지 못해 Esri 위성으로 바꿨어요.");
+            }}
             center={file.place.center} zoom={file.place.zoom}
             bbox={hasBbox(file) ? file.place.bbox : undefined}
             areaMode={areaMode} showSatellite={showSat && !(file.photo?.visible && file.photo.hideSatellite && photoImg)}
@@ -487,6 +498,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
               setMsg(`설계 영역 지정: 약 ${a.toLocaleString("ko-KR")} ㎡`);
             }}
           />
+          <ContourControl value={contour} onChange={setContour} zoom={view.zoom} />
           {tool !== "select" && !areaMode && (
             <div className="tool-opts">
               {AREA_TOOLS.includes(tool) && <ShapePicker mode={shapeMode} onChange={(m) => { setShapeMode(m); setMsg(`${m} 모양`); }} />}
@@ -573,7 +585,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
               addSector={(t: SectorType, from, to, range) => editFeatures((fs) => [...fs, { id: newId(), kind: "sector", geometry: { type: "Polygon", coordinates: [sectorPoly(center, from, to, range)] }, props: { sectorType: t, fromDeg: from, toDeg: to, rangeM: range } }])}
               zoneTemplate={(r) => editFeatures((fs) => [...fs, ...zoneTemplate(file, r)])}
               onSummary={() => { setSummaryPrintIntent(false); setSummaryOpen(true); }} onClose={() => setAnalysisOpen(false)} />}
-            {layersOpen && <LayerPanel showSat={showSat} setShowSat={setShowSat} hidden={hidden} setHidden={setHidden}
+            {layersOpen && <LayerPanel contourOn={contour.visible} setContourOn={(v) => setContour({ ...contour, visible: v })} showSat={showSat} setShowSat={setShowSat} hidden={hidden} setHidden={setHidden}
               overlays={file.analysis?.overlays} setOverlay={(k, v) => setAnalysis({ overlays: { ...file.analysis?.overlays, [k]: v } })}
               features={file.features} selectedId={selectedId} onPick={(id) => { setTool("select"); setSelectedId(id); }} />}
             {settingsOpen && (
@@ -589,7 +601,7 @@ export default function App({ onHome }: { onHome?: () => void } = {}) {
           </aside>
         )}
       </div>
-      <StatusBar zoom={view.zoom} lon={view.lon} lat={view.lat} areaM2={file.meta.areaM2} mock={!useVworld} message={msg} />
+      <StatusBar zoom={view.zoom} lon={view.lon} lat={view.lat} areaM2={file.meta.areaM2} mock={mockBasemap} mockReason={mockReason} message={msg} />
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
       {summaryOpen && <SummaryModal file={file} climate={climate.data} noise={noise.data} slope={slope.data} onClose={() => { setSummaryOpen(false); setSummaryPrintIntent(false); }} getMap={() => mapRef.current?.getMap() ?? null} hiddenKinds={hidden} focusPrint={summaryPrintIntent} />}
       {modal && (

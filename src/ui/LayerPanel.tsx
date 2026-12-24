@@ -6,6 +6,7 @@ type OvKey = keyof NonNullable<AnalysisSettings["overlays"]>;
 const OVS: [OvKey, string][] = [["sun", "해 방향"], ["shade", "그늘 부채 (예시)"], ["wind", "바람장미"], ["noise", "소음(도로)"], ["slope", "물흐름·경사"]];
 
 type Props = {
+  contourOn?: boolean; setContourOn?: (v: boolean) => void;
   showSat: boolean; setShowSat: (v: boolean) => void;
   hidden: string[]; setHidden: (h: string[]) => void;
   overlays: AnalysisSettings["overlays"]; setOverlay: (k: OvKey, v: boolean) => void;
@@ -18,6 +19,7 @@ export default function LayerPanel(p: Props) {
     <section>
       <h3>레이어</h3>
       <label><input type="checkbox" checked={p.showSat} onChange={(e) => p.setShowSat(e.target.checked)} /> 위성</label>
+      {p.setContourOn && <label><input type="checkbox" checked={!!p.contourOn} onChange={(e) => p.setContourOn!(e.target.checked)} /> 등고선 겹치기 <small className="dim">간격·진하기는 지도 오른쪽 위 버튼에서</small></label>}
       <label><input type="checkbox" checked={!["tree", "plant"].some((k) => p.hidden.includes(k))} onChange={(e) => p.setHidden(e.target.checked ? p.hidden.filter((k) => k !== "tree" && k !== "plant") : [...new Set([...p.hidden, "tree", "plant"])])} /> 식물 전체 (나무·길드 식물)</label>
       {KINDS.map((k) => {
         const n = p.features.filter((f) => f.kind === k).length;

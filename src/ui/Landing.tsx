@@ -3,6 +3,7 @@ import { LogIn, Play, ShieldCheck, FolderLock, HardDrive, Undo2, UserX, Info, Li
 import Mascot, { type MascotPose } from "./Mascot";
 import { PlusTreeLogo, APP_TITLE, APP_TITLE_FULL, SansupWordmark } from "./BrandLogo";
 import { hasGoogleClient, signIn, useAuth } from "../cloud/googleAuth";
+import { publicUrl } from "../lib/publicUrl";
 
 type Props = { onEnter: () => void };
 
@@ -177,7 +178,7 @@ export default function Landing({ onEnter }: Props) {
             <p className="lp-small">회원가입 없음 · 구글 드라이브에 저장(로그인 시) · 로그인 없이는 이 브라우저에만 자동저장</p>
           </div>
           <div className="lp-hero-shot">
-            <img src="/landing/hero.jpg" alt={`${APP_SHOT_CAPTION} — 예제 숲정원 전체 설계`} width={1400} height={781} />
+            <img src={publicUrl("landing/hero.jpg")} alt={`${APP_SHOT_CAPTION} — 예제 숲정원 전체 설계`} width={1400} height={781} />
             <p className="lp-shot-caption">{APP_SHOT_CAPTION}</p>
           </div>
         </section>
@@ -189,7 +190,7 @@ export default function Landing({ onEnter }: Props) {
           <div className="lp-forest-grid">
             {FOREST_INTRO.cards.map((c) => (
               <figure className="lp-forest-card" key={c.title}>
-                <img src={`/landing/${c.img}`} alt={c.alt} loading="lazy" width={1200} height={800} />
+                <img src={publicUrl(`landing/${c.img}`)} alt={c.alt} loading="lazy" width={1200} height={800} />
                 <figcaption>
                   <h3>{c.title}</h3>
                   <p>{c.text}</p>
@@ -224,7 +225,7 @@ export default function Landing({ onEnter }: Props) {
               <article className={`lp-card ${f.kind === "text" ? "lp-card-textonly" : ""}`} key={f.title}>
                 {f.kind === "shot" ? (
                   <div className="lp-card-img">
-                    <img src={`/landing/${f.img}.jpg`} alt={f.alt} loading="lazy" width={1400} height={781} />
+                    <img src={publicUrl(`landing/${f.img}.jpg`)} alt={f.alt} loading="lazy" width={1400} height={781} />
                     {f.pose && <Mascot pose={f.pose} size={64} className="lp-card-mascot" alt="" />}
                     <span className="lp-shot-caption">{f.caption}</span>
                   </div>

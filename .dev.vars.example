@@ -1,4 +1,2 @@
 # Cloudflare Pages / wrangler local: soil API service key (server-only, never VITE_*)
 SOIL_SERVICE_KEY=
-
-

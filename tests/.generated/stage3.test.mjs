@@ -6725,12 +6725,163 @@ function moveFeature(fs, id, geometry, wholeGuild, operation) {
 // src/lib/storage.ts
 import localforage from "localforage";
 var store = localforage.createInstance({ name: "permaculture-garden", storeName: "autosave" });
+var KINDS = /* @__PURE__ */ new Set([
+  "boundary",
+  "zone",
+  "bed",
+  "pond",
+  "tree",
+  "path",
+  "house",
+  "micro",
+  "plant",
+  "sector",
+  "water-flow",
+  "wind",
+  "sun"
+]);
+var DRIVE_ID_RE = /^[a-zA-Z0-9_-]{10,128}$/;
+var DATA_IMAGE_PREFIX_RE = /^data:image\/(png|jpeg|jpg|webp);base64,/i;
+var MAX_FEATURES = 2e4;
+var MAX_TEXT = 2e6;
+function isFiniteNum(n) {
+  return typeof n === "number" && Number.isFinite(n);
+}
+function isLonLat(p) {
+  return Array.isArray(p) && p.length >= 2 && isFiniteNum(p[0]) && isFiniteNum(p[1]);
+}
+function parseGeometry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const g = raw;
+  if (g.type === "Point" && isLonLat(g.coordinates)) {
+    return { type: "Point", coordinates: [g.coordinates[0], g.coordinates[1]] };
+  }
+  if (g.type === "LineString" && Array.isArray(g.coordinates)) {
+    const coords = g.coordinates.filter(isLonLat).map((c) => [c[0], c[1]]);
+    if (coords.length < 2) return null;
+    return { type: "LineString", coordinates: coords };
+  }
+  if (g.type === "Polygon" && Array.isArray(g.coordinates)) {
+    const rings = g.coordinates.map((ring) => {
+      if (!Array.isArray(ring)) return null;
+      const pts = ring.filter(isLonLat).map((c) => [c[0], c[1]]);
+      return pts.length >= 3 ? pts : null;
+    });
+    if (rings.some((r) => !r)) return null;
+    return { type: "Polygon", coordinates: rings };
+  }
+  return null;
+}
+function parseFeature(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const f = raw;
+  if (typeof f.id !== "string" || f.id.length === 0 || f.id.length > 200) return null;
+  if (typeof f.kind !== "string" || !KINDS.has(f.kind)) return null;
+  const geometry = parseGeometry(f.geometry);
+  if (!geometry) return null;
+  const props = f.props && typeof f.props === "object" ? f.props : {};
+  const cleanProps = { ...props };
+  for (const k of Object.keys(cleanProps)) {
+    const v = cleanProps[k];
+    if (typeof v === "string" && v.length > 4e3) cleanProps[k] = v.slice(0, 4e3);
+  }
+  return { id: f.id, kind: f.kind, geometry, props: cleanProps };
+}
+function parsePhoto(raw) {
+  if (!raw || typeof raw !== "object") return void 0;
+  const p = raw;
+  if (typeof p.id !== "string" || typeof p.name !== "string") return void 0;
+  if (!isFiniteNum(p.widthPx) || !isFiniteNum(p.heightPx) || !isFiniteNum(p.mPerPx) || !isFiniteNum(p.rotationDeg) || !isFiniteNum(p.opacity)) return void 0;
+  if (!Array.isArray(p.center) || !isLonLat(p.center)) return void 0;
+  const driveFileId = typeof p.driveFileId === "string" && DRIVE_ID_RE.test(p.driveFileId) ? p.driveFileId : void 0;
+  return {
+    id: p.id.slice(0, 200),
+    name: String(p.name).slice(0, 500),
+    widthPx: p.widthPx,
+    heightPx: p.heightPx,
+    fileBytes: isFiniteNum(p.fileBytes) ? p.fileBytes : void 0,
+    center: [p.center[0], p.center[1]],
+    mPerPx: p.mPerPx,
+    rotationDeg: p.rotationDeg,
+    aspectY: isFiniteNum(p.aspectY) ? p.aspectY : void 0,
+    opacity: Math.min(1, Math.max(0, p.opacity)),
+    visible: Boolean(p.visible),
+    hideSatellite: p.hideSatellite ? true : void 0,
+    source: p.source === "worldfile" || p.source === "2point" || p.source === "manual" ? p.source : "manual",
+    crs: typeof p.crs === "string" ? p.crs : void 0,
+    driveFileId
+  };
+}
 function parseGardenFile(text) {
-  const f = JSON.parse(text);
-  if (f?.schemaVersion !== 1 || !f.meta || !f.place) throw new Error("\uC815\uC6D0 \uD30C\uC77C \uD615\uC2DD\uC774 \uC544\uB2C8\uC5D0\uC694.");
-  if (!f.meta.purpose && f.meta.notes) f.meta.purpose = f.meta.notes;
-  f.features ??= [];
-  return f;
+  if (typeof text !== "string" || text.length > MAX_TEXT) throw new Error("\uC815\uC6D0 \uD30C\uC77C\uC774 \uB108\uBB34 \uD06C\uAC70\uB098 \uBE44\uC5B4 \uC788\uC5B4\uC694.");
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error("\uC815\uC6D0 \uD30C\uC77C \uD615\uC2DD\uC774 \uC544\uB2C8\uC5D0\uC694.");
+  }
+  if (!raw || typeof raw !== "object") throw new Error("\uC815\uC6D0 \uD30C\uC77C \uD615\uC2DD\uC774 \uC544\uB2C8\uC5D0\uC694.");
+  const f = raw;
+  if (f.schemaVersion !== 1) throw new Error("\uC815\uC6D0 \uD30C\uC77C \uD615\uC2DD\uC774 \uC544\uB2C8\uC5D0\uC694.");
+  const metaIn = f.meta;
+  const placeIn = f.place;
+  if (!metaIn || !placeIn) throw new Error("\uC815\uC6D0 \uD30C\uC77C \uD615\uC2DD\uC774 \uC544\uB2C8\uC5D0\uC694.");
+  if (typeof metaIn.name !== "string") throw new Error("\uC815\uC6D0 \uC774\uB984\uC774 \uC5C6\uC5B4\uC694.");
+  const center2 = placeIn.center;
+  if (!center2 || !isFiniteNum(center2.lon) || !isFiniteNum(center2.lat)) throw new Error("\uC704\uCE58 \uC815\uBCF4\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC544\uC694.");
+  const bboxIn = placeIn.bbox;
+  const bbox = {
+    west: isFiniteNum(bboxIn?.west) ? bboxIn.west : center2.lon - 1e-3,
+    south: isFiniteNum(bboxIn?.south) ? bboxIn.south : center2.lat - 1e-3,
+    east: isFiniteNum(bboxIn?.east) ? bboxIn.east : center2.lon + 1e-3,
+    north: isFiniteNum(bboxIn?.north) ? bboxIn.north : center2.lat + 1e-3
+  };
+  const featuresRaw = Array.isArray(f.features) ? f.features : [];
+  if (featuresRaw.length > MAX_FEATURES) throw new Error("\uAC1D\uCCB4\uAC00 \uB108\uBB34 \uB9CE\uC544\uC694.");
+  const features = [];
+  for (const item of featuresRaw) {
+    const feat = parseFeature(item);
+    if (feat) features.push(feat);
+  }
+  let photoData;
+  if (typeof f.photoData === "string") {
+    if (!DATA_IMAGE_PREFIX_RE.test(f.photoData.slice(0, 64))) throw new Error("\uC0AC\uC9C4 \uB370\uC774\uD130\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC544\uC694.");
+    photoData = f.photoData;
+  }
+  const purpose = typeof metaIn.purpose === "string" ? metaIn.purpose : typeof metaIn.notes === "string" ? metaIn.notes : void 0;
+  const cloudIn = f.cloud;
+  const cloud = cloudIn && typeof cloudIn.driveFileId === "string" && DRIVE_ID_RE.test(cloudIn.driveFileId) ? { driveFileId: cloudIn.driveFileId } : void 0;
+  const out = {
+    schemaVersion: 1,
+    meta: {
+      name: metaIn.name.slice(0, 200),
+      author: typeof metaIn.author === "string" ? metaIn.author.slice(0, 200) : void 0,
+      createdAt: typeof metaIn.createdAt === "string" ? metaIn.createdAt : (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: typeof metaIn.updatedAt === "string" ? metaIn.updatedAt : (/* @__PURE__ */ new Date()).toISOString(),
+      addressText: typeof metaIn.addressText === "string" ? metaIn.addressText.slice(0, 500) : void 0,
+      areaM2: isFiniteNum(metaIn.areaM2) ? metaIn.areaM2 : void 0,
+      purpose: purpose?.slice(0, 4e3),
+      climateZone: typeof metaIn.climateZone === "string" ? metaIn.climateZone.slice(0, 100) : void 0,
+      northDeg: isFiniteNum(metaIn.northDeg) ? metaIn.northDeg : 0
+    },
+    place: {
+      query: typeof placeIn.query === "string" ? placeIn.query.slice(0, 500) : void 0,
+      addressRoad: typeof placeIn.addressRoad === "string" ? placeIn.addressRoad.slice(0, 500) : void 0,
+      addressParcel: typeof placeIn.addressParcel === "string" ? placeIn.addressParcel.slice(0, 500) : void 0,
+      center: { lon: center2.lon, lat: center2.lat },
+      bbox,
+      zoom: isFiniteNum(placeIn.zoom) ? placeIn.zoom : 18,
+      basemap: {
+        provider: placeIn.basemap && typeof placeIn.basemap === "object" && placeIn.basemap.provider === "mock-esri" ? "mock-esri" : "vworld-satellite",
+        attribution: "\uBE0C\uC774\uC6D4\uB4DC(\uAD6D\uD1A0\uAD50\uD1B5\uBD80)"
+      }
+    },
+    features,
+    photo: parsePhoto(f.photo),
+    photoData,
+    cloud
+  };
+  return out;
 }
 
 // src/lib/history.ts
@@ -6849,6 +7000,7 @@ function buildOverlays(file2, climate, noise, slope) {
 }
 
 // src/map/drawTools.ts
+var MALANG_FONT = "HancomMalangMalang, Pretendard, 'Noto Sans KR', sans-serif";
 var KIND_LABEL = {
   boundary: "\uACBD\uACC4",
   zone: "\uAD6C\uC5ED",
@@ -6892,7 +7044,7 @@ var hexA = (hex, a) => {
 };
 var label = (text, opts = {}) => new Text_default({
   text,
-  font: "600 12px Pretendard, 'Noto Sans KR', sans-serif",
+  font: `600 12px ${MALANG_FONT}`,
   fill: new Fill_default({ color: "#fff" }),
   stroke: new Stroke_default({ color: "rgba(0,0,0,.75)", width: 3 }),
   overflow: true,
@@ -6918,7 +7070,7 @@ function featureStyle(f, resolution, selected) {
   if (kind === "plant" && geom instanceof Point_default) {
     return [new Style_default({
       image: new Circle_default({ radius: 6, fill: new Fill_default({ color: hexA(c, 0.9) }), stroke: new Stroke_default({ color: selected ? "#fff" : "#1b5e20", width: selected ? 3 : 1.5 }) }),
-      text: resolution < 0.07 ? label(p.label || p.role || "", { offsetY: 14, font: "11px sans-serif" }) : void 0,
+      text: resolution < 0.07 ? label(p.label || p.role || "", { offsetY: 14, font: `11px ${MALANG_FONT}` }) : void 0,
       zIndex: 7
     })];
   }
@@ -6933,9 +7085,9 @@ function featureStyle(f, resolution, selected) {
     const m = MICRO[p.microType ?? "sunny"];
     return [new Style_default({
       image: new Circle_default({ radius: 13, fill: new Fill_default({ color: hexA(m.color, 0.9) }), stroke: new Stroke_default({ color: "#fff", width: selected ? 4 : 2 }) }),
-      text: new Text_default({ text: m.icon, font: "15px sans-serif", fill: new Fill_default({ color: "#fff" }) }),
+      text: new Text_default({ text: m.icon, font: `15px ${MALANG_FONT}`, fill: new Fill_default({ color: "#fff" }) }),
       zIndex: 8
-    }), new Style_default({ text: label(p.name || m.label, { offsetY: 24, font: "11px sans-serif" }), zIndex: 8 })];
+    }), new Style_default({ text: label(p.name || m.label, { offsetY: 24, font: `11px ${MALANG_FONT}` }), zIndex: 8 })];
   }
   if (geom instanceof LineString_default) {
     const w = kind === "path" ? Math.max(3, mToPx(p.widthM ?? 1, resolution, geom.getCoordinateAt(0.5))) : 3;
@@ -6971,8 +7123,69 @@ ${fmtM2(p.areaM2)}`),
 }
 
 // src/ui/PlantPicker.tsx
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
+
+// src/lib/forestSuitableTree.ts
+var FOREST_AFFORESTATION_SPECIES_KO = [
+  "\uC18C\uB098\uBB34",
+  "\uB099\uC5FD\uC1A1",
+  "\uC7A3\uB098\uBB34",
+  "\uD574\uC1A1",
+  "\uC0BC\uB098\uBB34",
+  "\uD3B8\uBC31",
+  "\uC0C1\uC218\uB9AC\uB098\uBB34",
+  "\uC2E0\uAC08\uB098\uBB34",
+  "\uAD74\uCC38\uB098\uBB34",
+  "\uC790\uC791\uB098\uBB34",
+  "\uACE0\uB85C\uC1E0\uB098\uBB34",
+  "\uBB3C\uD478\uB808\uB098\uBB34",
+  "\uBC24\uB098\uBB34",
+  "\uD638\uB450\uB098\uBB34",
+  "\uD5DB\uAC1C\uB098\uBB34",
+  "\uAC70\uC81C\uC218\uB098\uBB34",
+  "\uB290\uD2F0\uB098\uBB34",
+  "\uC74C\uB098\uBB34",
+  "\uC804\uB098\uBB34",
+  "\uAD6C\uC0C1\uB098\uBB34",
+  "\uBD84\uBE44\uB098\uBB34",
+  "\uBAA8\uAC10\uC8FC\uB098\uBB34",
+  "\uC18C\uC0AC\uB098\uBB34",
+  "\uC26C\uB098\uBB34",
+  "\uD53C\uB098\uBB34",
+  "\uCC30\uD53C\uB098\uBB34",
+  "\uD669\uBCBD\uB098\uBB34",
+  "\uC0B0\uACA8\uB985\uB098\uBB34",
+  "\uB9C8\uAC00\uBAA9",
+  "\uB4E4\uBA54\uB098\uBB34",
+  "\uAC00\uC2DC\uB098\uBB34",
+  "\uD669\uCE60\uB098\uBB34",
+  "\uCC28\uB098\uBB34",
+  "\uBE44\uC790\uB098\uBB34",
+  "\uC194\uC1A1\uB098\uBB34",
+  "\uD6C4\uBC15\uB098\uBB34",
+  "\uC12C\uC7A3\uB098\uBB34",
+  "\uCC38\uAC00\uC2DC\uB098\uBB34"
+];
+var SPECIES_SET = new Set(FOREST_AFFORESTATION_SPECIES_KO);
+function isOnForestAfforestationSpeciesList(koName) {
+  return SPECIES_SET.has(koName.trim());
+}
+function classifyGuildSourceLine(line) {
+  const s = line.trim();
+  if (/숲정원을 위한 식물 300종/.test(s)) return "booklet_plant";
+  if (/퍼머컬쳐_7계층_식물길드_도감|사용자 식생 통합DB/.test(s)) return "user_db";
+  if (/pfaf\.org|PFAF/i.test(s)) return "pfaf";
+  if (/추정|관행/.test(s)) return "estimated_guild";
+  return "other";
+}
+var GUILD_SOURCE_KIND_KO = {
+  booklet_plant: "\uCC45\uC790(\uC2DD\uBB3C \uD2B9\uC131)",
+  user_db: "\uC0AC\uC6A9\uC790 \uC2DD\uC0DD DB(\uAE38\uB4DC\xB7\uB3C4\uAC10)",
+  pfaf: "PFAF(\uD574\uC678 \uCC38\uACE0)",
+  estimated_guild: "\uCD94\uC815(\uAE38\uB4DC \uC870\uD569)",
+  other: "\uAE30\uD0C0"
+};
 
 // src/lib/guilds.ts
 var FIELD_KO = {
@@ -6992,14 +7205,111 @@ var fmtNum = (v, unit) => v == null ? "\uC815\uBCF4 \uC5C6\uC74C" : `${v}${unit}
 
 // src/ui/PropertyPanel.tsx
 import { X } from "lucide-react";
+
+// src/lib/officialPlants.ts
+function enrichmentForPlant(overlay, plantId) {
+  return overlay.guildEnrichment.find((e) => e.plantId === plantId);
+}
+function filterByOfficialCategory(plants, overlay, cat) {
+  if (cat === "all") return plants;
+  const woodyLayers = /* @__PURE__ */ new Set(["\uAD50\uBAA9", "\uC544\uAD50\uBAA9", "\uAD00\uBAA9", "\uBAA9\uBCF8"]);
+  const herbLayers = /* @__PURE__ */ new Set(["\uCD08\uBCF8", "\uC9C0\uD53C", "\uBFCC\uB9AC"]);
+  return plants.filter((p) => {
+    const meta = overlay?.officialNewPlants.find((o) => o.id === p.id);
+    if (meta?.category === "woody") return cat === "woody";
+    if (meta?.category === "herb") return cat === "herb";
+    if (cat === "woody") return woodyLayers.has(p.layer) || p.layer === "\uB369\uAD74";
+    if (cat === "herb") return herbLayers.has(p.layer);
+    return true;
+  });
+}
+var OFFICIAL_DATASET_LINKS = [
+  { title: "\uC0B0\uB9BC\uCCAD_\uC232\uC5D0 \uC0AC\uB294 \uC2DD\uBB3C \uC815\uBCF4", url: "https://www.data.go.kr/data/15133863/fileData.do", org: "\uC0B0\uB9BC\uCCAD / \uACF5\uACF5\uB370\uC774\uD130\uD3EC\uD138" },
+  { title: "\uC0B0\uB9BC\uCCAD \uACF5\uACF5\uB370\uC774\uD130 \uAC1C\uBC29\uBAA9\uB85D", url: "https://www.forest.go.kr/kfsweb/opda/dataMng/selectPblicDataList.do?mn=NKFS_06_08_02&tabs=1", org: "\uC0B0\uB9BC\uCCAD" }
+];
+
+// src/ui/PropertyPanel.tsx
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var Est = ({ on }) => on ? /* @__PURE__ */ jsx("span", { className: "est", title: "\uC790\uB8CC\uC5D0\uC11C \uCD94\uC815\uAC12\uC73C\uB85C \uD45C\uC2DC\uB41C \uD56D\uBAA9", children: "\uCD94\uC815" }) : null;
-function PlantCard({ pl }) {
+function OfficialBlock({ enrichment, officialOnly, overlay, plant }) {
+  const kna = enrichment?.matches.find((m) => m.kind === "kna_woodland300");
+  const kfs = enrichment?.matches.find((m) => m.kind === "kfs_forest_preview");
+  const meta = overlay?.officialNewPlants.find((p) => p.id === plant.id)?.officialMeta ?? overlay?.officialCatalog.find((r) => r.id === plant.id);
+  if (!kna && !kfs && !officialOnly && !meta) return null;
+  const f = kna?.fields;
+  return /* @__PURE__ */ jsxs("div", { className: "official-block", children: [
+    /* @__PURE__ */ jsxs("div", { className: "official-head", children: [
+      "\uACF5\uACF5\xB7\uCD94\uCD9C \uCC38\uACE0 ",
+      /* @__PURE__ */ jsx("span", { className: "tag official", title: "\uCD9C\uCC98 \uAD6C\uBD84\uC6A9. \uC0DD\uC721\xB7\uAE38\uB4DC \uD6A8\uACFC \uD655\uC815 \uC544\uB2D8", children: "\uCD9C\uCC98" })
+    ] }),
+    officialOnly && /* @__PURE__ */ jsx("p", { className: "hint", children: "\uAE38\uB4DC DB\uAC00 \uC544\uB2CC \uACF5\uACF5 \uBBF8\uB9AC\uBCF4\uAE30 \uD56D\uBAA9\uC785\uB2C8\uB2E4. \uB192\uC774\xB7\uAC04\uACA9\xB7\uAE30\uB2A5\xB7\uAE38\uB4DC \uD6A8\uACFC\uB294 \uD655\uC815\uD558\uC9C0 \uC54A\uC558\uACE0 \uC218\uCE58\uB3C4 \uB123\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4." }),
+    kfs && /* @__PURE__ */ jsx("p", { className: "hint", children: "\uC0B0\uB9BC\uCCAD \u300C\uC232\uC5D0 \uC0AC\uB294 \uC2DD\uBB3C \uC815\uBCF4\u300D \uBBF8\uB9AC\uBCF4\uAE30\uC640 \uAD6D\uBA85\xB7\uD559\uBA85 \uB9E4\uCE6D." }),
+    f && /* @__PURE__ */ jsxs("ul", { className: "official-fields", children: [
+      f.native && /* @__PURE__ */ jsxs("li", { children: [
+        "\uC790\uC0DD: ",
+        f.native
+      ] }),
+      f.heightText && /* @__PURE__ */ jsxs("li", { children: [
+        "\uB192\uC774(\uCC45): ",
+        f.heightText
+      ] }),
+      f.light && /* @__PURE__ */ jsxs("li", { children: [
+        "\uAD11\uD658\uACBD: ",
+        f.light
+      ] }),
+      f.soilTexture && /* @__PURE__ */ jsxs("li", { children: [
+        "\uD1A0\uC131: ",
+        f.soilTexture
+      ] }),
+      f.drainage && /* @__PURE__ */ jsxs("li", { children: [
+        "\uBC30\uC218: ",
+        f.drainage
+      ] }),
+      f.soilMoisture && /* @__PURE__ */ jsxs("li", { children: [
+        "\uD1A0\uC591\uC218\uBD84: ",
+        f.soilMoisture
+      ] }),
+      f.hardinessUsdaText && /* @__PURE__ */ jsxs("li", { children: [
+        "\uB0B4\uD55C\uC131(\uCC45): ",
+        f.hardinessUsdaText
+      ] }),
+      (f.edge || f.interior) && /* @__PURE__ */ jsxs("li", { children: [
+        "\uC784\uC5F0\uBD80 ",
+        f.edge ?? "\u2014",
+        " \xB7 \uC784\uB0B4\uBD80 ",
+        f.interior ?? "\u2014"
+      ] }),
+      f.section && /* @__PURE__ */ jsxs("li", { children: [
+        "\uAD6C\uBD84: ",
+        f.section,
+        f.pagePdf != null ? ` \xB7 PDF ${f.pagePdf}\uCABD` : ""
+      ] })
+    ] }),
+    kna && /* @__PURE__ */ jsx("p", { className: "dim", children: "\u300E\uC232\uC815\uC6D0\uC744 \uC704\uD55C \uC2DD\uBB3C 300\uC885\u300F \uCD94\uCD9C \xB7 \uC774\uC6A9\uC870\uAC74 \uBBF8\uD655\uC778 \xB7 \uBCF8\uBB38 \uC804\uC7AC \uC5C6\uC74C" }),
+    meta && typeof meta === "object" && "habitat" in meta && meta.habitat && /* @__PURE__ */ jsxs("p", { className: "hint", children: [
+      "\uC11C\uC2DD: ",
+      meta.habitat
+    ] }),
+    /* @__PURE__ */ jsxs("details", { children: [
+      /* @__PURE__ */ jsx("summary", { children: "\uACF5\uC2DD \uC790\uB8CC \uB9C1\uD06C" }),
+      /* @__PURE__ */ jsx("ul", { className: "src-list", children: OFFICIAL_DATASET_LINKS.map((L) => /* @__PURE__ */ jsxs("li", { children: [
+        /* @__PURE__ */ jsx("a", { href: L.url, target: "_blank", rel: "noopener noreferrer", children: L.title }),
+        " ",
+        /* @__PURE__ */ jsxs("span", { className: "dim", children: [
+          "\xB7 ",
+          L.org
+        ] })
+      ] }, L.url)) })
+    ] })
+  ] });
+}
+function PlantCard({ pl, enrichment, officialOnly, overlay }) {
   const e = (k) => pl.estimated.includes(k);
   return /* @__PURE__ */ jsxs("div", { className: "plant-card", children: [
     /* @__PURE__ */ jsx("b", { children: pl.ko }),
     " ",
     /* @__PURE__ */ jsx("i", { children: pl.sci }),
+    officialOnly && /* @__PURE__ */ jsx("span", { className: "tag official", title: "\uC0DD\uC721\xB7\uAE38\uB4DC \uD6A8\uACFC \uD655\uC815 \uC544\uB2D8", children: "\uACF5\uACF5 \uBBF8\uB9AC\uBCF4\uAE30" }),
     /* @__PURE__ */ jsxs("div", { children: [
       "\uCE35\uC704: ",
       pl.layer,
@@ -7038,7 +7348,7 @@ function PlantCard({ pl }) {
     ] }),
     /* @__PURE__ */ jsxs("div", { children: [
       "\uAE30\uB2A5: ",
-      pl.functions.join(", "),
+      pl.functions.join(", ") || "\uC815\uBCF4 \uC5C6\uC74C",
       " ",
       /* @__PURE__ */ jsx(Est, { on: e("functions") })
     ] }),
@@ -7046,9 +7356,19 @@ function PlantCard({ pl }) {
       "\uCD94\uC815 \uD56D\uBAA9: ",
       pl.estimated.map((k) => FIELD_KO[k] ?? k).join(", ")
     ] }),
+    /* @__PURE__ */ jsx(OfficialBlock, { enrichment, officialOnly, overlay: overlay ?? null, plant: pl }),
+    isOnForestAfforestationSpeciesList(pl.ko) && /* @__PURE__ */ jsx("p", { className: "hint forest-note", title: "\uC0B0\uB9BC\uCCAD \uB9DE\uCDA4\uD615\uC870\uB9BC\uC9C0\uB3C4(\uC801\uC9C0\uC801\uC218) \uACF5\uAC1C \uC218\uC885\uBAA9\uB85D\uACFC \uAD6D\uBA85\uB9CC \uC77C\uCE58. \uC774 \uD544\uC9C0\uC758 \uC801\uC9C0 \uD310\uC815\xB7\uC815\uC6D0 \uCD94\uCC9C\uC774 \uC544\uB2D9\uB2C8\uB2E4.", children: "\uC0B0\uB9BC\uCCAD \uC870\uB9BC\uC218\uC885 \uBAA9\uB85D\uC5D0 \uAD6D\uBA85 \uC77C\uCE58(\uC801\uC9C0 \uD310\uC815 \uC544\uB2D8 \xB7 \uC815\uC6D0 \uAE38\uB4DC \uADFC\uAC70 \uC544\uB2D8)" }),
     /* @__PURE__ */ jsxs("details", { children: [
       /* @__PURE__ */ jsx("summary", { children: "\uCD9C\uCC98" }),
-      /* @__PURE__ */ jsx("ul", { children: pl.sources.map((s) => /* @__PURE__ */ jsx("li", { children: s }, s)) })
+      /* @__PURE__ */ jsx("ul", { className: "src-list", children: pl.sources.map((s) => {
+        const k = classifyGuildSourceLine(s);
+        return /* @__PURE__ */ jsxs("li", { children: [
+          /* @__PURE__ */ jsx("span", { className: "src-kind", children: GUILD_SOURCE_KIND_KO[k] }),
+          " ",
+          s
+        ] }, s);
+      }) }),
+      /* @__PURE__ */ jsx("p", { className: "src", children: "\uAE38\uB4DC \uC870\uD569\xB7\uAC70\uB9AC\uB294 \uCD94\uC815. \uCC45\uC790\xB7\uACF5\uACF5 \uC870\uB9BC\uC801\uC9C0\uB294 \uCD9C\uCC98\uB97C \uC11E\uC5B4 \uC4F0\uC9C0 \uB9C8\uC138\uC694." })
     ] })
   ] });
 }
@@ -7059,38 +7379,65 @@ function matchingPlants(plants, query) {
   return plants.filter((p) => p.ko.replace(/\s/g, "").includes(query.replace(/\s/g, "")));
 }
 function plantingProps(plant) {
-  return plant ? { plantId: plant.id, label: plant.ko, canopyM: plant.width_m == null ? void 0 : plant.width_m / 2, heightM: plant.height_m ?? void 0 } : { canopyM: 2, heightM: 4 };
+  if (!plant) return { canopyM: 2, heightM: 4 };
+  const w = plant.width_m;
+  const h = plant.height_m;
+  const canopyM = w != null && Number.isFinite(w) && w > 0 ? w / 2 : void 0;
+  const heightM = h != null && Number.isFinite(h) && h > 0 ? h : void 0;
+  return { plantId: plant.id, label: plant.ko, canopyM, heightM };
 }
-function PlantPicker({ plants, selectedId, onPick }) {
+var CATS = [
+  { id: "all", label: "\uC804\uCCB4" },
+  { id: "woody", label: "\uBAA9\uBCF8" },
+  { id: "herb", label: "\uCD08\uBCF8" }
+];
+function PlantPicker({ plants, selectedId, onPick, onClose, overlay }) {
   const [query, setQuery] = useState("");
+  const [cat, setCat] = useState("all");
+  const byCat = useMemo(() => filterByOfficialCategory(plants, overlay ?? null, cat), [plants, overlay, cat]);
+  const matches = matchingPlants(byCat, query);
   const selected = plants.find((p) => p.id === selectedId);
-  const matches = matchingPlants(plants, query);
+  const enrich = overlay && selected ? enrichmentForPlant(overlay, selected.id) : void 0;
+  const officialOnly = !!selected?.officialOnly || !!overlay?.officialNewPlants.find((p) => p.id === selectedId);
   return /* @__PURE__ */ jsxs2("section", { className: "plant-picker", "aria-label": "\uC2DD\uBB3C \uC120\uD0DD", children: [
-    /* @__PURE__ */ jsxs2("h3", { children: [
-      "\uB098\uBB34\xB7\uC2DD\uBB3C \uC120\uD0DD ",
-      /* @__PURE__ */ jsxs2("small", { children: [
-        plants.length,
-        "\uC885"
-      ] })
+    /* @__PURE__ */ jsxs2("div", { className: "props-head", children: [
+      /* @__PURE__ */ jsxs2("h3", { children: [
+        "\uB098\uBB34\xB7\uC2DD\uBB3C \uC120\uD0DD ",
+        /* @__PURE__ */ jsxs2("small", { children: [
+          byCat.length,
+          "\uC885"
+        ] })
+      ] }),
+      onClose && /* @__PURE__ */ jsx2("button", { type: "button", className: "x", "aria-label": "\uC2DD\uBB3C \uD328\uB110 \uB2EB\uAE30", onClick: onClose, children: "\u2715" })
     ] }),
+    /* @__PURE__ */ jsx2("div", { className: "plant-cat", role: "group", "aria-label": "\uBAA9\uBCF8\xB7\uCD08\uBCF8 \uAD6C\uBD84", children: CATS.map((c) => /* @__PURE__ */ jsx2("button", { type: "button", className: cat === c.id ? "on" : "", "aria-pressed": cat === c.id, onClick: () => setCat(c.id), children: c.label }, c.id)) }),
     /* @__PURE__ */ jsxs2("label", { className: "plant-search", children: [
       /* @__PURE__ */ jsx2(Search, { size: 16 }),
       /* @__PURE__ */ jsx2("input", { "aria-label": "\uD55C\uAD6D \uC774\uB984 \uAC80\uC0C9", placeholder: "\uD55C\uAD6D \uC774\uB984 \uAC80\uC0C9", value: query, onChange: (e) => setQuery(e.target.value) })
     ] }),
     /* @__PURE__ */ jsxs2("div", { className: "plant-options", role: "group", "aria-label": "\uC2DD\uBB3C \uBAA9\uB85D", children: [
       /* @__PURE__ */ jsx2("button", { type: "button", "aria-pressed": !selectedId, onClick: () => onPick(""), children: "\uC9C1\uC811 \uC785\uB825 (\uBC18\uACBD 2m\xB7\uB192\uC774 4m \uC784\uC2DC\uAC12)" }),
-      matches.map((p) => /* @__PURE__ */ jsxs2("button", { type: "button", "aria-pressed": selectedId === p.id, onClick: () => onPick(p.id), children: [
-        /* @__PURE__ */ jsx2("b", { children: p.ko }),
-        " \xB7 \uD3ED ",
-        fmtNum(p.width_m, "m"),
-        " ",
-        p.estimated.length > 0 && /* @__PURE__ */ jsx2("span", { className: "est", children: "\uCD94\uC815" }),
-        p.region.includes("\uB0A8\uBD80") && /* @__PURE__ */ jsx2("span", { className: "tag south", children: "\uB0A8\uBD80\uD615" })
-      ] }, p.id)),
+      matches.map((p) => {
+        const isOfficial = !!p.officialOnly || !!overlay?.officialNewPlants.find((o) => o.id === p.id);
+        const hasMatch = !!overlay && !!enrichmentForPlant(overlay, p.id);
+        return /* @__PURE__ */ jsxs2("button", { type: "button", "aria-pressed": selectedId === p.id, onClick: () => onPick(p.id), children: [
+          /* @__PURE__ */ jsx2("b", { children: p.ko }),
+          " \xB7 \uD3ED ",
+          fmtNum(p.width_m, "m"),
+          " ",
+          p.estimated.length > 0 && /* @__PURE__ */ jsx2("span", { className: "est", children: "\uCD94\uC815" }),
+          isOfficial && /* @__PURE__ */ jsx2("span", { className: "tag official", title: "\uACF5\uACF5 \uBBF8\uB9AC\uBCF4\uAE30 \uBAA9\uB85D\uC5D0 \uC788\uC74C. \uC0DD\uC721\xB7\uAC04\uACA9\xB7\uAE38\uB4DC \uD6A8\uACFC \uD655\uC815\uC774 \uC544\uB2D8", children: "\uACF5\uC2DD\uC790\uB8CC" }),
+          !isOfficial && hasMatch && /* @__PURE__ */ jsx2("span", { className: "tag official-soft", title: "\uACF5\uACF5\xB7\uCD94\uCD9C \uC790\uB8CC\uC640 \uAD6D\uBA85\xB7\uD559\uBA85\uB9CC \uC77C\uCE58. \uCD94\uCC9C\xB7\uD6A8\uACFC \uAC80\uC99D \uC544\uB2D8", children: "\uC790\uB8CC\uB9E4\uCE6D" }),
+          p.region.includes("\uB0A8\uBD80") && /* @__PURE__ */ jsx2("span", { className: "tag south", children: "\uB0A8\uBD80\uD615" })
+        ] }, p.id);
+      }),
       !matches.length && /* @__PURE__ */ jsx2("p", { children: "\uAC80\uC0C9 \uACB0\uACFC\uAC00 \uC5C6\uC5B4\uC694" })
     ] }),
-    selected && /* @__PURE__ */ jsx2(PlantCard, { pl: selected }),
-    /* @__PURE__ */ jsx2("p", { className: "hint", children: "\uC2DD\uBB3C \uC120\uD0DD \uD6C4 \uC9C0\uB3C4 \uD074\uB9AD \xB7 \uC218\uAD00 \uBC18\uACBD = \uC790\uB8CC \uD3ED \xF7 2. \uD3ED\uC774 \uC5C6\uC73C\uBA74 \uC791\uC740 \uD45C\uC2DD\uC73C\uB85C\uB9CC \uD45C\uC2DC\uD558\uBA70 \uD604\uC7A5 \uD655\uC778\uC774 \uD544\uC694\uD574\uC694." })
+    selected && /* @__PURE__ */ jsx2(PlantCard, { pl: selected, enrichment: enrich, officialOnly, overlay: overlay ?? null }),
+    /* @__PURE__ */ jsxs2("p", { className: "hint", children: [
+      "\uC2DD\uBB3C\uC744 \uACE0\uB974\uBA74 \uD328\uB110\uC774 \uB2EB\uD600\uC694. \uC9C0\uB3C4\uC5D0\uC11C \uC790\uB9AC\uB97C \uD0ED\uD558\uC138\uC694. \uB2E4\uC2DC \uC5F4\uB824\uBA74 \uB098\uBB34 \uB3C4\uAD6C\uB97C \uB204\uB974\uC138\uC694.",
+      overlay ? " \xB7 \u2018\uACF5\uC2DD\uC790\uB8CC\u2019\uB294 \uACF5\uACF5 \uBBF8\uB9AC\uBCF4\uAE30\xB7\uCD94\uCD9C \uCD9C\uCC98 \uD45C\uC2DC\uC77C \uBFD0, \uC0DD\uC721 \uC218\uCE58\xB7\uAE38\uB4DC \uD6A8\uACFC\uB97C \uBCF4\uC99D\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4." : ""
+    ] })
   ] });
 }
 
@@ -7113,7 +7460,7 @@ function ShapePicker({ mode, onChange }) {
 
 // src/ui/LayerPanel.tsx
 import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
-var KINDS = ["boundary", "zone", "bed", "pond", "tree", "path", "house", "micro", "plant", "sector", "water-flow"];
+var KINDS2 = ["boundary", "zone", "bed", "pond", "tree", "path", "house", "micro", "plant", "sector", "water-flow"];
 var OVS = [["sun", "\uD574 \uBC29\uD5A5"], ["shade", "\uADF8\uB298 \uBD80\uCC44 (\uC608\uC2DC)"], ["wind", "\uBC14\uB78C\uC7A5\uBBF8"], ["noise", "\uC18C\uC74C(\uB3C4\uB85C)"], ["slope", "\uBB3C\uD750\uB984\xB7\uACBD\uC0AC"]];
 function LayerPanel(p) {
   const ov = p.overlays ?? {};
@@ -7127,7 +7474,7 @@ function LayerPanel(p) {
       /* @__PURE__ */ jsx4("input", { type: "checkbox", checked: !["tree", "plant"].some((k) => p.hidden.includes(k)), onChange: (e) => p.setHidden(e.target.checked ? p.hidden.filter((k) => k !== "tree" && k !== "plant") : [.../* @__PURE__ */ new Set([...p.hidden, "tree", "plant"])]) }),
       " \uC2DD\uBB3C \uC804\uCCB4 (\uB098\uBB34\xB7\uAE38\uB4DC \uC2DD\uBB3C)"
     ] }),
-    KINDS.map((k) => {
+    KINDS2.map((k) => {
       const n = p.features.filter((f) => f.kind === k).length;
       return /* @__PURE__ */ jsxs4("label", { children: [
         /* @__PURE__ */ jsx4(

@@ -1,3 +1,4 @@
+import { publicUrl } from "../lib/publicUrl";
 /** 산숲정원 기본 캐릭터「등산복 입은 주전자」(뮤즈, 2026-11-19). 생김새는 바꾸지 않음. public/mascot/*.webp */
 export type MascotPose = "main" | "wave" | "best" | "good" | "point" | "flower" | "cheer" | "wink" | "help" | "empty";
 
@@ -18,7 +19,7 @@ export default function Mascot({ pose, size = 96, className = "", alt }: { pose:
   return (
     <img
       className={`mascot ${className}`}
-      src={`/mascot/${pose}.webp`}
+      src={publicUrl(`mascot/${pose}.webp`)}
       width={size}
       height={size}
       alt={alt !== undefined ? alt : DEFAULT_ALT[pose]}

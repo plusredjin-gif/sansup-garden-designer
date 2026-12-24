@@ -46357,23 +46357,64 @@ function satelliteTileUrlTemplate() {
   return `https://api.vworld.kr/req/wmts/1.0.0/${getKey()}/Satellite/{z}/{y}/{x}.jpeg`;
 }
 
+// src/map/vworldTileFallback.ts
+var ESRI_WORLD_IMAGERY_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+var VWORLD_FIRST_LOAD_ERROR_THRESHOLD = 3;
+var VWORLD_CONSECUTIVE_ERROR_THRESHOLD = 6;
+function createVworldTileFallbackState() {
+  return { switched: false, consecutiveErrors: 0, hadSuccess: false };
+}
+function shouldSwitchToEsriAfterTileError(state, firstLoadThreshold = VWORLD_FIRST_LOAD_ERROR_THRESHOLD, afterSuccessThreshold = VWORLD_CONSECUTIVE_ERROR_THRESHOLD) {
+  if (state.switched) return false;
+  state.consecutiveErrors += 1;
+  const threshold = state.hadSuccess ? afterSuccessThreshold : firstLoadThreshold;
+  if (state.consecutiveErrors >= threshold) {
+    state.switched = true;
+    return true;
+  }
+  return false;
+}
+function noteVworldTileLoad(state) {
+  if (state.switched) return;
+  state.hadSuccess = true;
+  state.consecutiveErrors = 0;
+}
+
 // src/map/basemap.ts
 function basemapInfo(useVworld) {
   return useVworld ? { provider: "vworld-satellite", attribution: "\uBE0C\uC774\uC6D4\uB4DC(\uAD6D\uD1A0\uAD50\uD1B5\uBD80)" } : { provider: "mock-esri", attribution: "\uBAA9\uC5C5 \uBC14\uD0D5: Esri World Imagery (Esri, Maxar, Earthstar Geographics)" };
 }
-function createSatelliteLayer(useVworld) {
+function applyEsriWorldImagery(source) {
+  const info = basemapInfo(false);
+  source.setUrl(ESRI_WORLD_IMAGERY_URL);
+  source.setAttributions(info.attribution);
+  source.refresh();
+}
+function createSatelliteLayer(useVworld, onFallbackToEsri) {
   const info = basemapInfo(useVworld);
   const source = new XYZ_default({
-    url: useVworld ? satelliteTileUrlTemplate() : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    url: useVworld ? satelliteTileUrlTemplate() : ESRI_WORLD_IMAGERY_URL,
     attributions: info.attribution,
     maxZoom: 19,
     minZoom: 6,
     crossOrigin: "anonymous"
   });
+  if (useVworld) {
+    const state = createVworldTileFallbackState();
+    source.on("tileloaderror", () => {
+      if (!shouldSwitchToEsriAfterTileError(state)) return;
+      applyEsriWorldImagery(source);
+      onFallbackToEsri?.();
+    });
+    source.on("tileloadend", () => {
+      noteVworldTileLoad(state);
+    });
+  }
   return new Tile_default3({ source, properties: { id: "satellite" } });
 }
 
 // src/map/drawTools.ts
+var MALANG_FONT = "HancomMalangMalang, Pretendard, 'Noto Sans KR', sans-serif";
 var KIND_LABEL = {
   boundary: "\uACBD\uACC4",
   zone: "\uAD6C\uC5ED",
@@ -46419,7 +46460,8 @@ var DRAW_TYPE = {
   tree: "Point",
   house: "Point",
   micro: "Point",
-  guild: "Point"
+  guild: "Point",
+  form: "Point"
 };
 var colorOf = (kind, p) => p.color || (kind === "zone" ? ZONE_COLORS[p.zone ?? 1] : DEFAULT_COLOR[kind] ?? "#ff7043");
 var hexA = (hex, a) => {
@@ -46429,7 +46471,7 @@ var hexA = (hex, a) => {
 };
 var label = (text, opts = {}) => new Text_default({
   text,
-  font: "600 12px Pretendard, 'Noto Sans KR', sans-serif",
+  font: `600 12px ${MALANG_FONT}`,
   fill: new Fill_default({ color: "#fff" }),
   stroke: new Stroke_default({ color: "rgba(0,0,0,.75)", width: 3 }),
   overflow: true,
@@ -46455,7 +46497,7 @@ function featureStyle(f, resolution, selected) {
   if (kind === "plant" && geom instanceof Point_default) {
     return [new Style_default({
       image: new Circle_default({ radius: 6, fill: new Fill_default({ color: hexA(c, 0.9) }), stroke: new Stroke_default({ color: selected ? "#fff" : "#1b5e20", width: selected ? 3 : 1.5 }) }),
-      text: resolution < 0.07 ? label(p.label || p.role || "", { offsetY: 14, font: "11px sans-serif" }) : void 0,
+      text: resolution < 0.07 ? label(p.label || p.role || "", { offsetY: 14, font: `11px ${MALANG_FONT}` }) : void 0,
       zIndex: 7
     })];
   }
@@ -46470,9 +46512,9 @@ function featureStyle(f, resolution, selected) {
     const m = MICRO[p.microType ?? "sunny"];
     return [new Style_default({
       image: new Circle_default({ radius: 13, fill: new Fill_default({ color: hexA(m.color, 0.9) }), stroke: new Stroke_default({ color: "#fff", width: selected ? 4 : 2 }) }),
-      text: new Text_default({ text: m.icon, font: "15px sans-serif", fill: new Fill_default({ color: "#fff" }) }),
+      text: new Text_default({ text: m.icon, font: `15px ${MALANG_FONT}`, fill: new Fill_default({ color: "#fff" }) }),
       zIndex: 8
-    }), new Style_default({ text: label(p.name || m.label, { offsetY: 24, font: "11px sans-serif" }), zIndex: 8 })];
+    }), new Style_default({ text: label(p.name || m.label, { offsetY: 24, font: `11px ${MALANG_FONT}` }), zIndex: 8 })];
   }
   if (geom instanceof LineString_default) {
     const w = kind === "path" ? Math.max(3, mToPx(p.widthM ?? 1, resolution, geom.getCoordinateAt(0.5))) : 3;
@@ -46526,7 +46568,7 @@ function overlayStyle(f) {
     case "shade":
       return [new Style_default({ fill: new Fill_default({ color: "rgba(20,20,40,.42)" }), stroke: new Stroke_default({ color: "rgba(20,20,40,.6)", width: 1 }) })];
     case "wind":
-      return [new Style_default({ fill: new Fill_default({ color: "rgba(144,202,249,.5)" }), stroke: new Stroke_default({ color: "#1565c0", width: 1.5 }), text: t ? label(t, { font: "11px sans-serif" }) : void 0 })];
+      return [new Style_default({ fill: new Fill_default({ color: "rgba(144,202,249,.5)" }), stroke: new Stroke_default({ color: "#1565c0", width: 1.5 }), text: t ? label(t, { font: `11px ${MALANG_FONT}` }) : void 0 })];
     case "road":
       return [new Style_default({ stroke: new Stroke_default({ color: "rgba(244,67,54,.85)", width: 4 }) })];
     case "noise-ring":
@@ -46540,7 +46582,7 @@ function overlayStyle(f) {
     case "pick-map":
       return [new Style_default({ image: new RegularShape_default({ points: 4, radius: 9, angle: Math.PI / 4, fill: new Fill_default({ color: "#00e676" }), stroke: new Stroke_default({ color: "#000", width: 2 }) }), text: label(t, { offsetY: -16 }) })];
     case "measure":
-      return [new Style_default({ stroke: new Stroke_default({ color: "#fff", width: 3, lineDash: [6, 4] }), fill: new Fill_default({ color: "rgba(255,255,255,.15)" }), image: new Circle_default({ radius: 4, fill: new Fill_default({ color: "#fff" }) }), text: label(t, { font: "700 14px sans-serif" }) })];
+      return [new Style_default({ stroke: new Stroke_default({ color: "#fff", width: 3, lineDash: [6, 4] }), fill: new Fill_default({ color: "rgba(255,255,255,.15)" }), image: new Circle_default({ radius: 4, fill: new Fill_default({ color: "#fff" }) }), text: label(t, { font: `700 14px ${MALANG_FONT}` }) })];
   }
   return [];
 }
@@ -46571,7 +46613,7 @@ var MapView = forwardRef(function MapView2(p, ref) {
   const cb = useRef(p);
   cb.current = p;
   useEffect(() => {
-    const sat = createSatelliteLayer(p.useVworld);
+    const sat = createSatelliteLayer(p.useVworld, () => cb.current.onBasemapFallback?.());
     satRef.current = sat;
     const boxLayer = new Vector_default({
       source: boxSrc.current,

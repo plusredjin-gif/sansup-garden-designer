@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseGardenFile } from "./lib/storage";
 import type { Plant } from "./lib/guilds";
 
-const gardenPath = resolve(__dirname, "../visual-demo/scenes/예제_숲정원.garden.json");
+const gardenPath = resolve(__dirname, "../../visual-demo/scenes/예제_숲정원.garden.json");
 const guildPath = resolve(__dirname, "../public/data/plant_guilds.json");
 
 describe("예제 숲정원.garden.json schema (t316)", () => {
